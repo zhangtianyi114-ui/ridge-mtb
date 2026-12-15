@@ -1,0 +1,290 @@
+package cn.ridge.mtb
+
+import android.app.Instrumentation
+import android.os.Bundle
+import android.os.SystemClock
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
+import java.io.StringWriter
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+
+// Compiled only in the throwaway package copied by build.sh. No inputs can
+// select another server, a real account, a user photo, a ride or an SMS provider.
+class Inspector : Instrumentation() {
+    private val steps = mutableListOf<String>()
+    private var variant = ""
+    override fun onCreate(arguments:Bundle?) {
+        super.onCreate(arguments)
+        variant = arguments?.getString("suite").orEmpty()
+        start()
+    }
+    override fun onStart(){
+        try {
+            check(targetContext.packageName=="cn.ridge.mtb.lab")
+            check(!BuildConfig.MAPBOX_AVAILABLE)
+            check(PublicCatalog.endpoint(CatalogKind.TRAILS).startsWith("https://127.0.0.1:38475/"))
+            runBlocking {
+                when(variant) {
+                    "park", "closed", "withdrawn", "outage" -> park()
+                    "weather" -> weather()
+                    "privacy", "stats" -> pulse()
+                    "erase" -> erase()
+                    "drafts" -> drafts()
+                    "report", "hidden", "restored" -> moderation()
+                    "upgrade" -> upgrade()
+                    "control" -> policy()
+                    "accounts" -> accounts()
+                    else -> error("Unknown suite")
+                }
+            }
+            finish(0,Bundle().apply{putString("passed",steps.joinToString(" / "))})
+        } catch(t:Throwable){
+            finish(1,Bundle().apply{
+                putString("completed",steps.joinToString(" / "))
+                putString("failure",t.javaClass.simpleName+" "+t.stackTrace.filter{it.className.startsWith("cn.ridge")}.take(6).joinToString(" "){it.fileName+":"+it.lineNumber})
+                putString("reason",((t as? LoginIssue)?.reason?: (t as? ClubError)?.status ?: (t as? RiderError)?.status ?: (t as? TeamError)?.status ?: (t as? BackupFailure)?.status ?:t.cause?.javaClass?.simpleName).toString())
+            })
+        }
+    }
+    private suspend fun park(){
+        val kind=CatalogKind.TRAILS
+        val state=targetContext.getSharedPreferences("check",0)
+        val last=state.getString("park",null)
+        if (variant=="outage" || variant=="withdrawn") {
+            val id=state.getLong("id",0)
+            val previous=PublicCatalog.decodeDetail(kind,id,checkNotNull(last))
+            val result=refreshCatalogDetail(previous){PublicCatalog.detail(kind,id)}
+            check(result.error.isNotEmpty())
+            if (variant=="withdrawn") {
+                check(result.row==null && PublicCatalog.page(kind,null,true).rows.isEmpty())
+            } else {
+                check(result.row===previous)
+                val row=checkNotNull(previous.parkInfo)
+                check(row.conditionAt(Instant.now(),false)==ParkCondition.UNKNOWN)
+            }
+            steps.add(if(variant=="outage") "unavailable: held map, suppressed open status" else "withdrawn: cleared detail and list")
+            return
+        }
+        val page=PublicCatalog.page(kind,null,true)
+        val item=page.rows.first()
+        val detail=PublicCatalog.detail(kind,item.id)
+        val park=checkNotNull(detail.parkInfo)
+        val track=checkNotNull(park.track)
+        check(track.path.fixes.size==park.samples && track.elevation!=null)
+        check(park.name=="验收车场" && park.samples==201 && track.path.meters.toInt()==1853)
+        val prior=last?.let{PublicCatalog.decodeDetail(kind,item.id,it)}?:detail
+        val refreshed=refreshCatalogDetail(prior){PublicCatalog.detail(kind,item.id)}
+        val again=checkNotNull(refreshed.row?.parkInfo)
+        check(again.track===prior.parkInfo?.track)
+        if(variant=="closed"){
+            check(again.condition==ParkCondition.CLOSED && again.conditionAt(Instant.now(),false)==ParkCondition.CLOSED)
+        }else{
+            check(again.condition==ParkCondition.OPEN && again.conditionAt(Instant.now(),false)==ParkCondition.UNKNOWN)
+        }
+        // Test-only cache of the synthetic fixture. No user or park data.
+        val body=java.net.URL(PublicCatalog.endpoint(kind,id=item.id)).openStream().bufferedReader().use{it.readText()}
+        check(state.edit().putString("park",body).putLong("id",item.id).commit())
+        steps.add("park "+park.samples+" points "+track.path.meters.toInt()+" m, "+again.condition+", reused geometry")
+    }
+    private suspend fun weather(){
+        val cell=ForecastCell(3062,11972)
+        val cfg=fetchRelease("preview").first.config
+        if(!cfg.features.weather){
+            check(runCatching{RouteWeatherApi.query(cell)}.exceptionOrNull() is ForecastPaused)
+            check(runCatching{RouteWeatherApi.query(cell)}.exceptionOrNull() is ForecastPaused)
+            steps.add("maintenance signal and immediate retry suppressed")
+        }else{
+            val result=RouteWeatherApi.cached(cell)
+            check(result.hours.size==24 && result===RouteWeatherApi.cached(cell))
+            val first=result.hours.first()
+            check(first.from==290 && first.downwindDegrees==110 && first.chance==71 && first.rain==1.5 && first.gust==23.0)
+            steps.add("24h synthetic wind, gust, rain, direction and cache")
+        }
+    }
+    private suspend fun pulse(){
+        val db=Store(targetContext)
+        if(variant=="privacy"){
+            check(!db.sharingUse() && !db.flag(CHECK_AUTOMATICALLY) && !db.mapAllowed())
+            steps.add("fresh preferences: telemetry and automatic checks off")
+        }else{
+            val id=UUID.randomUUID().toString()
+            repeat(2){sendPulse("preview",BuildConfig.VERSION_CODE,id)}
+            check(!db.sharingUse())
+            steps.add("synthetic installation sent twice for aggregate deduplication")
+        }
+    }
+    private suspend fun erase(){
+        val vault=SessionVault(targetContext)
+        val session=checkNotNull(vault.read())
+        val api=RidgeAuthApi()
+        val phone="13900008421"
+        check(session.account.lastFour==phone.takeLast(4))
+        val flow=api.closureSms(session,phone)
+        val ticket=api.verifyClosureSms(session,flow,"012345")
+        check(ticket.permits(session,CLOSE_WORD,SystemClock.elapsedRealtime(),Instant.now()))
+        confirmClosure(vault,ticket,CLOSE_WORD,SystemClock.elapsedRealtime(),Instant.now(),api::deleteConfirmed)
+        check(vault.read()==null && !vault.read().mayRecord(Instant.now()))
+        check((runCatching{api.me(session.token)}.exceptionOrNull() as? LoginIssue)?.reason==LoginIssue.Reason.REJECTED)
+        steps.add("isolated account A closed, local vault cleared and signed out")
+    }
+    private suspend fun drafts(){
+        val db=Store(targetContext)
+        val row=ClubDraft(text="等打开林道再出发",area="30.6,119.7",topic="约骑")
+        ClubDraftBox(db).save(row)
+        val box=ClubDraftBox(Store(targetContext))
+        check(box.find(row.id,null)==row)
+        val edit=row.editedCopy(row.text+"。",row.topic,row.area,emptyList())
+        check(edit.client!=row.client)
+        box.save(edit)
+        check(box.list(emptyList()).any{it==edit})
+        box.remove(edit)
+        check(box.find(row.id,null)==null)
+        steps.add("local draft reopen, edit and removal")
+    }
+    private suspend fun moderation(){
+        val club=ClubApi(targetContext)
+        val rows=club.fetch(0,0).items
+        if(variant=="report"){
+            val reply=club.fetch(rows.first{it.mine}.id,0).items.single()
+            check(!reply.mine)
+            club.send("report",id=reply.id)
+            steps.add("synthetic reply reported")
+        }else{
+            val mine=rows.first{it.mine}
+            // Restoring a comment does not undo the reporter's own hide.
+            check(mine.replies==0 && club.fetch(mine.id,0).items.isEmpty())
+            val other=object:android.content.ContextWrapper(targetContext.applicationContext) {
+                override fun getApplicationContext():android.content.Context=this
+                override fun getNoBackupFilesDir()=java.io.File(super.getNoBackupFilesDir(),"lab-observer").apply{mkdirs()}
+            }
+            val observer=SessionVault(other)
+            val repository=AccountRepository(observer,RidgeAuthApi())
+            if(observer.read()==null){
+                val challenge=repository.sendCode("13900008422")
+                repository.signIn(challenge,"012345",SystemClock.elapsedRealtime())
+            }
+            val account=checkNotNull(repository.restore().account)
+            check(account.lastFour=="8422" && club.signedInAccount()?.lastFour=="8421")
+            val visitor=ClubApi(other)
+            val thread=visitor.fetch(0,0).items.single{it.id==mine.id}
+            val replies=visitor.fetch(mine.id,0).items
+            val expected=if(variant=="hidden")0 else 1
+            check(!thread.mine && thread.replies==expected && replies.size==expected)
+            if(variant=="restored"){
+                check(replies.single().mine && replies.single().text=="在入口停车场")
+                check(repository.logout().account==null && observer.read()==null)
+            }
+            steps.add("reporter count 0, other account list and detail count "+expected)
+        }
+    }
+    private suspend fun upgrade(){
+        val cfg=fetchRelease("preview").first.config
+        check(cfg.update.code==18 && cfg.update.recommended(17) && !cfg.update.available(18))
+        check(trustedRelease("preview",18,cfg.update.url))
+        steps.add("preview 17 to 18 recommendation, up-to-date on 18")
+    }
+    private suspend fun policy(){
+        val cfg=fetchRelease("preview").first.config
+        check(cfg.channel=="preview" && cfg.update.code==17)
+        steps.add("policy r"+cfg.revision+" "+cfg.features.weather+" "+cfg.features.publishing)
+        if(!cfg.features.publishing){
+            val c=ClubApi(targetContext)
+            val denied=runCatching { c.send("publish",body="isolated",clientId=UUID.randomUUID().toString()) }.exceptionOrNull()
+            check(denied is ClubError && denied.featurePaused)
+            steps.add("posting paused")
+        }
+    }
+    private fun jpeg(width:Int,height:Int,color:Int):RiderUpload {
+        val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(color)
+        return RiderUpload(bitmap,ByteArrayOutputStream().apply{check(bitmap.compress(Bitmap.CompressFormat.JPEG,88,this))}.toByteArray())
+    }
+    private suspend fun accounts(){
+        val ctx=targetContext.applicationContext
+        val vault=SessionVault(ctx)
+        val repo=AccountRepository(vault,RidgeAuthApi())
+        val club=ClubApi(ctx)
+        val profile=RiderProfileApi(ctx)
+        val team=TeamApi(ctx)
+        val backups=RideBackupApi(ctx)
+        val methods=repo.methods()
+        check(!methods.fusion && methods.sms)
+        vault.clear()
+        check(club.signedInAccount()==null && !vault.read().mayRecord(Instant.now()))
+        steps.add("guest denied")
+        fun id()=UUID.randomUUID().toString()
+        fun synthetic(phone:String):Account{
+            val challenge=repo.sendCode(phone)
+            val status=repo.signIn(challenge,"012345",SystemClock.elapsedRealtime())
+            val user=checkNotNull(status.account)
+            check(repo.restore().account?.id==user.id && vault.read().mayRecord(Instant.now()))
+            return user
+        }
+        val alice=synthetic("13900008421")
+        val first=checkNotNull(vault.read())
+        steps.add("QA A login and restore")
+        val base=profile.fetch()
+        val avatar=jpeg(384,384,0xff204f71.toInt())
+        val cover=jpeg(1200,600,0xff6d8234.toInt())
+        profile.save(base,"阿岚","周末去林道",avatar,cover,false,false)
+        val updated=profile.fetch()
+        check(updated.bio=="周末去林道"&&updated.avatar?.width==384&&updated.cover?.height==600)
+        steps.add("profile and photos")
+        val post=club.send("publish",body="试骑集合点怎么走？",clientId=id(),pictures=listOf(cover.bytes,avatar.bytes),topic="求助",area="30.6,119.7",owner=alice.id).getLong("id")
+        val squad=team.create(TeamDraft("山脊"+id().take(5),"杭州","隔离验收"),id())
+        val outing=TeamOutingDraft(Instant.now().epochSecond+86400,"周末试骑","集合点","带水")
+        team.plan(squad,outing,id())
+        steps.add("team, outing, two-photo post")
+        val ride=Ride(System.currentTimeMillis()-100_000L,distance=12.5,fixes=4)
+        val journal=Journal(ctx)
+        repeat(4){i->journal.commit(ride,Fix(30.2+i*.0000001,120.18,null,10f,ride.id+i*1000,55,startSegment=i==3),i==3)}
+        val saved=journal.saved().first{it.id==ride.id}
+        val packet=backups.uploadConfirmed(alice.id,journal,saved)
+        val downloaded=backups.download(alice.id,packet)
+        val export=StringWriter().apply {writeGpx(this,downloaded)}.toString()
+        check(downloaded.size==4 && export.split("<trkseg>").size==3)
+        steps.add("local journal, backup, download and GPX")
+        val bob=synthetic("13900008422")
+        check(alice.id!=bob.id)
+        val second=checkNotNull(vault.read())
+        check(backups.list().second.isEmpty())
+        val thread=club.fetch(0,0,"求助",bob.id).items.first{it.id==post}
+        check(!thread.mine&&thread.photos==2&&thread.area=="30.6,119.7")
+        check(club.image(post,false,1).isNotEmpty()&&club.image(post,true,0).isNotEmpty())
+        val visitor=profile.fetch(message=post)
+        check(visitor.name=="阿岚"&&!visitor.mine&&visitor.cover!=null&&visitor.avatar!=null)
+        steps.add("QA B private data isolation and public page")
+        club.send("like",id=post)
+        club.send("publish",id=post,body="在入口停车场",clientId=id())
+        check(team.detail(squad,0).members.isEmpty())
+        team.membership(team.detail(squad,0).team)
+        val event=team.outings(squad,0).items.single()
+        check(!event.attending&&!event.organizing)
+        team.respond(squad,event)
+        check(team.outings(squad,0).items.single().attending)
+        steps.add("join and RSVP")
+        club.block(bob.id,post)
+        check(club.fetch(0,0).items.none{it.id==post})
+        val block=club.blocked(bob.id,0).first.single()
+        club.unblock(bob.id,block.id)
+        check(club.fetch(0,0).items.any{it.id==post})
+        steps.add("block and unblock")
+        vault.write(first)
+        check(club.inbox(0).first.isNotEmpty()&&club.fetch(post,0).items.size==1)
+        check(team.detail(squad,0).team.count==2)
+        backups.deleteConfirmed(alice.id,packet)
+        check(backups.list().second.none{it.id==packet.id})
+        journal.remove(ride.id)
+        journal.close()
+        steps.add("inbox, replies and backup deletion")
+        vault.write(second)
+        team.respond(squad,team.outings(squad,0).items.single())
+        team.membership(team.detail(squad,0).team)
+        check(repo.logout().account==null&&vault.read()==null)
+        vault.write(first)
+        check(repo.restore().account?.id==alice.id)
+        steps.add("leave and logout")
+    }
+}

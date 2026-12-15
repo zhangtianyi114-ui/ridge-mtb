@@ -1,0 +1,269 @@
+package cn.ridge.mtb
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+
+import kotlin.math.roundToInt
+
+@Composable
+fun Teams() = TeamDirectory()
+
+@Composable
+fun Profile(){
+    val n=LocalNav.current
+    val db=n.store
+    val prepareGear=n.atRoot && n.tab==Tab.Me && n.tracker.current==null
+    LaunchedEffect(prepareGear){
+        if(prepareGear){
+            delay(520)
+            prepareGearEngine(n.app)
+        }
+    }
+    val list=n.tracker.history.filterNot{it.isDemo}
+    var offline by rememberSaveable{mutableStateOf(false)}
+    val off=allTrails.filter{db.flag("offline-${it.id}")}
+    val following=samples.distinctBy{it.author}.count{db.follows(it)}
+    val posts=db.posts()
+    val saves=posts.count{db.flag("save-${it.id}")}+allTrails.count{db.flag("trail-${it.id}")}
+    Column {
+        Bar("我的"){
+            Row(Modifier.heightIn(min=46.dp).touch("打开设置"){n.open("settings")}.padding(horizontal=10.dp),verticalAlignment=V){
+                Label("设置",15,Body,true);Gap(3);Glyph(Ic.Arrow,16,Body)
+            }
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
+            RiderIdentity(n.atRoot && n.tab==Tab.Me)
+            AppNotice()
+            Gap(14)
+            Box(Modifier.fillMaxWidth().panel(22)){
+                Thumb(if(Daylight)R.drawable.day else R.drawable.night,Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Base.copy(.93f),Base.copy(if(Daylight).67f else .4f)))))
+                Column(Modifier.padding(18.dp)){
+                    Row(verticalAlignment=V){
+                        Label("累计骑行里程",14,Accent,true,Modifier.weight(1f))
+                        Glyph(Ic.Trail,23,Accent)
+                    }
+                    Gap(9)
+                    Num(decimal(list.sumOf{it.km},2),44,unit="km",unitSize=19)
+                    Gap(16)
+                    Row{
+                        DataPair("骑行次数","${list.size}",22,mod=Modifier.weight(.76f))
+                        DataPair("总爬升",if(list.any{it.hasElevation})list.sumOf{it.ascent}.roundToInt().toString() else "—",22,"m",Modifier.weight(1f))
+                        DataPair("骑行时间",hms(list.sumOf{it.seconds}),22,mod=Modifier.weight(1.16f))
+                    }
+                }
+            }
+            Gap(15)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                RowItem(Ic.File,"装备手册","查配件、选配整车、管理车库"){n.open("gear")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Trail,"骑行偏好",db.rideSetup().let{"${it.mode.title} · ${it.bike}"}){n.open("welcome")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                val demos=n.tracker.history.size-list.size
+                RowItem(Ic.Clock,"骑行历史",if(demos>0)"骑行 ${list.size} 次，模拟试骑 $demos 次" else "骑行 ${list.size} 次"){n.open("history")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Save,"我的收藏  ·  $saves"){n.open("saved")}
+                RowItem(Ic.Download,"离线路线  ·  ${off.size}"){offline=true}
+                RowItem(Ic.Edit,"草稿箱","继续编辑未发布的动态和旧版图文"){n.open("drafts")}
+                if(following>0)RowItem(Ic.Team,"关注的骑友  ·  $following"){n.open("following")}
+            }
+            Gap(16)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                RowItem(Ic.Me,"个人主页","查看资料和已发布的动态"){n.open("profile/0")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Edit,"编辑个人资料","修改头像、封面、昵称和签名"){n.open("editProfile")}
+            }
+            Spacer(Modifier.height(LocalDockSpace.current+12.dp))
+        }
+    }
+    if(offline)Sheet("离线路线",{offline=false}){
+        if(off.isEmpty())Empty(Ic.Download,"还没有离线路线","在路线详情中点「离线」，就能把路线加入这里。","浏览路线"){offline=false;n.root(Tab.Routes)}
+        off.forEach{t->ShortTrail(t)}
+    }
+}
+
+@Composable
+internal fun RiderSettings(){
+    val n=LocalNav.current
+    val db=n.store
+    var city by rememberSaveable{mutableStateOf(false)}
+    var mapAccess by remember{mutableStateOf(false)}
+    var appearance by rememberSaveable{mutableStateOf(false)}
+    val contrast=db.flag("contrast")
+    val monochrome=db.flag("silver-glass")
+    var glass by rememberSaveable{mutableStateOf(false)}
+    if(glass)Sheet("导航栏样式",{glass=false}){
+        listOf("通透蓝","银灰").forEachIndexed{i,title->
+            val gray=i==1
+            val day=Daylight
+            val surface=remember(day,contrast,gray){NavigationGlass(day,contrast,gray)}
+            Row(Modifier.fillMaxWidth().touch{db.set("silver-glass",gray);glass=false}
+                .padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=V){
+                Row(Modifier.panel(28,surface.plain).background(surface.track).padding(4.dp),verticalAlignment=V){
+                    Box(Modifier.size(49.dp,36.dp).panel(20,surface.plain).background(surface.lens),contentAlignment=Alignment.Center){
+                        Glyph(Ic.Comment,20,surface.active,true)
+                    }
+                    Gap(9);Glyph(Ic.Map,19,surface.normal);Gap(13)
+                }
+                Gap(14)
+                Label(title,16,Paper,true,Modifier.weight(1f))
+                if(gray==monochrome)Glyph(Ic.Check,20,surface.active)
+            }
+        }
+        TextBlock("底部标签栏和路线难度筛选会一起切换。",Muted,13,Modifier.padding(horizontal=19.dp,vertical=10.dp))
+    }
+    Column(Modifier.fillMaxSize()){
+        Bar("设置",n::back)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal=17.dp)){
+            Gap(6)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                Box(Modifier.padding(horizontal=16.dp,vertical=9.dp)){RiderIdentity(n.top=="settings")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Edit,"编辑个人资料","更换头像、主页封面、昵称和签名"){n.open("editProfile")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Me,"查看我的主页"){n.open("profile/0")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                SafetySettingsRow()
+            }
+            Gap(16)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                RowItem(Ic.Trail,"骑行偏好",db.rideSetup().let{"${it.mode.title} · ${it.bike}"}){n.open("welcome")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Pin,"路线城市",db.city){city=true}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                if(BuildConfig.MAPBOX_AVAILABLE){
+                    RowItem(Ic.Map,"在线地图",if(db.mapAllowed())"已开启 · Mapbox" else "已关闭 · 仅显示轨迹和位置"){mapAccess=true}
+                    RuleLine(Modifier.padding(horizontal=17.dp))
+                }
+                RowItem(Ic.Download,"轨迹备份","管理已备份的骑行轨迹"){n.open("backup")}
+            }
+            Gap(16)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                RowItem(Ic.Layers,"外观",Appearance.read(db).title){appearance=true}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Map,"导航栏样式",if(monochrome)"银灰" else "通透蓝"){glass=true}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                Row(Modifier.fillMaxWidth().touch{db.toggle("contrast")}.padding(17.dp,12.dp),verticalAlignment=V){
+                    Glyph(Ic.Badge,21);Gap(13)
+                    Column(Modifier.weight(1f)){
+                        Label("户外高对比",15,bold=true);Gap(4)
+                        Label("提高对比度并关闭底栏透明效果",12,Muted,lines=2)
+                    }
+                    Gap(7)
+                    Switch(checked=contrast,onCheckedChange={db.set("contrast",it)},colors=SwitchDefaults.colors(
+                        checkedThumbColor=OnPrimaryFill,checkedTrackColor=PrimaryFill,uncheckedTrackColor=Soft,uncheckedThumbColor=Muted))
+                }
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Download,"版本与更新",releaseDetail()){n.open("updates")}
+                RuleLine(Modifier.padding(horizontal=17.dp))
+                RowItem(Ic.Info,"关于与隐私"){n.open("about")}
+            }
+            Gap(24)
+        }
+    }
+    if(mapAccess)MapAccessSheet({mapAccess=false})
+    if(appearance)AppearancePicker(db){appearance=false}
+    if(city)CityPicker{city=false}
+}
+
+@Composable
+fun MyCollection(kind:String) {
+    val n=LocalNav.current
+    val db=n.store
+    val rows=db.posts().filter{p->when(kind){
+        "following"->db.follows(p)
+        else->db.flag("save-${p.id}")
+    }}
+    val routes=if(kind=="saved")allTrails.filter{db.flag("trail-${it.id}")}else emptyList()
+    val title=if(kind=="following")"关注的骑友" else "我的收藏"
+    Column{
+        Bar(title,n::back)
+        LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=LocalDockSpace.current)){
+            if(routes.isNotEmpty())item{SectionHead("路线")}
+            items(routes){ShortTrail(it)}
+            if(kind=="saved" && rows.isNotEmpty())item{SectionHead("动态")}
+            items(rows,key={it.id}){p->
+                if(kind=="following"){
+                    Row(Modifier.fillMaxWidth().touch{n.post(p.id)}.padding(19.dp,13.dp),verticalAlignment=V){
+                        Avatar(p.avatar);Gap(13)
+                        Column(Modifier.weight(1f)){
+                            Label(p.author,16,Paper,true);Gap(3);Label(p.title,13,Muted)
+                        }
+                        Chip("已关注",false){db.follow(p,false)}
+                    }
+                }else{PostView(p);RuleLine()}
+            }
+            if(rows.isEmpty() && routes.isEmpty())item{
+                Empty(when(kind){"saved"->Ic.Save;"following"->Ic.Team;else->Ic.Comment},
+                    if(kind=="following")"还没有关注骑友" else "还没有收藏",
+                    if(kind=="following")"已关注的骑友会出现在这里。" else "在路线详情中点「收藏」，就能在这里找到它。",
+                    if(kind=="following")"浏览社区" else "浏览路线"){n.root(if(kind=="following")Tab.Feed else Tab.Routes)}
+            }
+        }
+    }
+}
+
+@Composable
+fun About(){
+    val n=LocalNav.current
+    val ctx=LocalContext.current
+    var show by rememberSaveable{mutableStateOf(false)}
+    var privacy by remember { mutableStateOf(false) }
+    Column{
+        Bar("关于与隐私",n::back)
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(19.dp)) {
+            Logo();Gap(6)
+            Label("版本 ${BuildConfig.VERSION_NAME}",14,Muted)
+            Gap(16)
+            RowItem(Ic.Download,"版本与更新",releaseDetail()){n.open("updates")}
+            RuleLine()
+            RowItem(Ic.Badge,"登录与隐私","查看手机号的用途和处理方式"){privacy=true}
+            RuleLine()
+            val weather=if(BuildConfig.PREVIEW_WEATHER)
+                "内置路线会自动查询选点天气。当前位置、导入的路线和个人轨迹需点「查询此处天气」后才会查询。查询会向新加坡发送保留两位小数的经纬度和应用渠道，不附带账号或整条轨迹。山间天气请以当地预警和现场情况为准。"
+                else "出发前请查看当地天气预报。"
+            if(BuildConfig.MAPBOX_AVAILABLE){
+                Gap(20);Label("在线地图",17,Paper,true);Gap(7)
+                TextBlock(mapDetails+mapChoices,Body,14)
+                MapPrivacyLink()
+            }
+            val info=listOf(
+                "版本与更新" to "检查更新会按安装渠道获取版本、公告和功能开放状态。默认不自动检查。你可以在设置中开启或关闭。",
+                "安装使用统计" to usageDetails,
+                "账号活跃统计" to "成功使用需要登录的在线服务后，RIDGE 按账号和日期统计活跃人数，每个账号每天只计一次。记录保存在新加坡，保留 35 天。注销账号后会删除相应记录。此项与可选的安装使用统计分开计算。",
+                "个人主页" to "保存后，昵称、头像、主页封面和签名会保存在新加坡。登录骑友可从动态或评论查看你的主页和已发布动态。手机号、私人骑行记录和草稿不会显示在主页上。",
+                "本机记录和草稿" to "骑行记录、照片和草稿保存在这台手机上。退出或更换账号后，仍能在这台手机上看到。草稿只有在你点「发布」后才会上传。",
+                "轨迹备份" to "备份由你主动选择，包含精确位置和时间，保存在新加坡。只有登录同一账号才能查看、取回或删除备份。删除手机上的记录不会删除备份。",
+                "骑友圈" to "你在骑友圈发布的图文和评论对登录用户可见。发布时点「添加当前位置」才会定位，位置按经纬度 0.1° 网格显示。照片会移除拍摄信息，画面仍可能透露位置。发布前请检查画面、文字和位置。",
+                "车队" to "创建的车队和加入状态随账号同步。队名、地区和简介对登录用户可见。队员名单和约骑详情仅队友可见。队内使用骑友编号。",
+                "定位与记录" to "开始骑行前请先登录并允许使用精确位置。锁屏或切换应用后仍会记录。暂停或结束时停止记录轨迹，打开地图仍可查看自己的位置。请在安全地点停稳后再操作手机。",
+                "记录精度" to "距离、爬升和速度根据手机定位估算。树木遮挡、山谷地形和省电设置都可能影响结果。长时间失去信号后，轨迹会分段显示。应用意外关闭后，未完成的骑行会以暂停状态恢复。",
+                "地图和路线" to "离线时可查看计划路线和已骑轨迹，道路底图需要联网。导入的 GPX 仅供预览，不计入骑行历史。内置路线未经实地核验，出发前请确认通行规定。",
+                "天气预报" to weather+"标有「示例」的天气为模拟数据，请勿据此安排骑行。",
+                "照片与分享" to "RIDGE 保存的照片副本会移除拍摄地点等原始信息。分享骑行摘要时只发送文字。导出的 GPX 包含精确位置和时间，请谨慎分享。",
+                "删除数据" to "你可以在骑行报告或动态菜单中删除相应内容。卸载 RIDGE 会清除应用内的记录、照片副本和草稿，已发布的动态和资料会保留。已导出的 GPX 请到保存位置单独删除。"
+            )
+            info.forEach{(title,copy)->Gap(20);Label(title,17,Paper,true);Gap(7);TextBlock(copy,Body,14)}
+            Gap(18)
+            RowItem(Ic.File,"素材与开源许可"){show=true}
+            Gap(14)
+        }
+    }
+    if(privacy)LoginPrivacySheet { privacy=false }
+    if(show)Sheet("素材与开源许可",{show=false}){
+        val licenses=remember{listOf("credits.txt","Apache-2.0.txt","Inter-OFL.txt","Barlow-OFL.txt","BarlowSC-OFL.txt").joinToString("\n\n"){path->
+            runCatching{ctx.assets.open(path).bufferedReader().use{it.readText()}}.getOrDefault("")
+        }}
+        TextBlock(licenses,Body,13,Modifier.padding(18.dp))
+    }
+}
+

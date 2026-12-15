@@ -1,0 +1,131 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+def localConfig = new Properties()
+def localConfigFile = rootProject.file('local.properties')
+if (localConfigFile.isFile()) {
+    localConfigFile.withInputStream { localConfig.load(it) }
+}
+def mapboxPublicToken = localConfig.getProperty('MAPBOX_PUBLIC_TOKEN', '').trim()
+
+// Preview and store credentials are intentionally independent. CI injects
+// signing passwords via environment variables, never via generated resources.
+def external = { String key -> (System.getenv(key) ?: localConfig.getProperty(key, '')).trim() }
+def storeChannel = external('RIDGE_STORE_CHANNEL') ?: 'china'
+def productionToken = external('RIDGE_STORE_MAPBOX_PUBLIC_TOKEN')
+def productionScheme = external('RIDGE_STORE_FUSION_SCHEME')
+def weatherLicensed = external('RIDGE_WEATHER_LICENSED') == 'true'
+def signingPath = external('RIDGE_SIGNING_FILE')
+def signingAlias = external('RIDGE_SIGNING_ALIAS')
+def signingStorePassword = System.getenv('RIDGE_STORE_PASSWORD')
+def signingKeyPassword = System.getenv('RIDGE_KEY_PASSWORD')
+def hasSignature = signingPath && signingAlias && signingStorePassword && signingKeyPassword
+if (!(storeChannel in ['china','play'])) throw new GradleException('Unknown RIDGE_STORE_CHANNEL')
+if (productionToken && !(productionToken ==~ /pk[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+/)) {
+    throw new GradleException('Only a Mapbox public token is allowed in the app')
+}
+if (productionScheme && !(productionScheme ==~ /FA[0-9]{8,30}/)) throw new GradleException('Invalid RIDGE_STORE_FUSION_SCHEME')
+
+android {
+    namespace 'cn.ridge.mtb'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'cn.ridge.mtb'
+        minSdk 26
+        targetSdk 36
+        versionCode 17
+        versionName '0.8.0'
+        buildConfigField 'String', 'DISTRIBUTION', '"preview"'
+        buildConfigField "boolean", "MAPBOX_AVAILABLE", "false"
+        // Free Open-Meteo is for this private, non-commercial preview only.
+        buildConfigField "boolean", "PREVIEW_WEATHER", "false"
+        buildConfigField 'String', 'FUSION_SCHEME', '""'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { compose true; buildConfig true }
+    signingConfigs {
+        if (hasSignature) {
+            production {
+                storeFile rootProject.file(signingPath)
+                keyAlias signingAlias
+                storePassword signingStorePassword
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug {}
+        preview {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+        release {
+            if (hasSignature) signingConfig signingConfigs.production
+            buildConfigField 'String', 'DISTRIBUTION', '"'+storeChannel+'"'
+            buildConfigField 'String', 'FUSION_SCHEME', '"'+productionScheme+'"'
+            buildConfigField 'boolean', 'PREVIEW_WEATHER', weatherLicensed.toString()
+            if (productionToken) {
+                resValue 'string', 'mapbox_access_token', productionToken
+                buildConfigField 'boolean', 'MAPBOX_AVAILABLE', 'true'
+            }
+        }
+        [debug, preview].each { variant ->
+            variant.buildConfigField "boolean", "PREVIEW_WEATHER", "true"
+            // The console binds this public identifier to the preview certificate.
+            variant.buildConfigField 'String', 'FUSION_SCHEME', '"FA000000009859002056"'
+            if (mapboxPublicToken) {
+                if (!(mapboxPublicToken ==~ /pk[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+/)) {
+                    throw new GradleException('MAPBOX_PUBLIC_TOKEN must be a public pk. token')
+                }
+                variant.resValue 'string', 'mapbox_access_token', mapboxPublicToken
+                variant.buildConfigField "boolean", "MAPBOX_AVAILABLE", "true"
+            }
+        }
+    }
+    packaging.resources.excludes += ['META-INF/AL2.0', 'META-INF/LGPL2.1']
+}
+// Both APK and AAB packaging go through this check. Unit tests and lint
+// remain available without any private signing material.
+def checkStore = tasks.register('verifyStoreInputs') {
+    doLast {
+        def missing = []
+        if (!hasSignature || !rootProject.file(signingPath).isFile()) missing.add('production signing')
+        else if (rootProject.file(signingPath).canonicalFile == android.signingConfigs.debug.storeFile.canonicalFile ||
+                 signingAlias.equalsIgnoreCase('androiddebugkey')) missing.add('non-debug signing')
+        if (!productionToken) missing.add('RIDGE_STORE_MAPBOX_PUBLIC_TOKEN')
+        if (!productionScheme || productionScheme == 'FA000000009859002056') missing.add('RIDGE_STORE_FUSION_SCHEME')
+        if (!weatherLicensed) missing.add('RIDGE_WEATHER_LICENSED')
+        if (!missing.empty) throw new GradleException('Store configuration incomplete: '+missing.join(', '))
+    }
+}
+tasks.configureEach {
+    if (name in ['packageRelease','packageReleaseBundle','signReleaseBundle','bundleRelease','assembleRelease']) dependsOn(checkStore)
+}
+dependencies {
+    implementation files('libs/fusionauth-1.2.16-online-release.aar')
+    implementation "androidx.startup:startup-runtime:1.1.1"
+    implementation "androidx.exifinterface:exifinterface:1.4.1"
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.code.gson:gson:2.13.1'
+    def mapboxVersion = '11.37.0'
+    implementation "com.mapbox.maps:android-ndk27:${mapboxVersion}"
+    debugImplementation "com.mapbox.extension:maps-compose-ndk27:${mapboxVersion}"
+    implementation platform('androidx.compose:compose-bom:2024.10.01')
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.animation:animation'
+    implementation 'androidx.dynamicanimation:dynamicanimation:1.1.0'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation('androidx.webkit:webkit:1.16.0') { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib' }
+    testImplementation 'junit:junit:4.13.2'
+}

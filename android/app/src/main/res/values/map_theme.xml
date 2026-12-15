@@ -1,0 +1,6 @@
+<resources>
+    <!-- Only SDK views need AppCompat. Keep the Activity's edge-to-edge theme intact. -->
+    <style name="RidgeMapTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorAccent">#BFFA4D</item>
+    </style>
+</resources>

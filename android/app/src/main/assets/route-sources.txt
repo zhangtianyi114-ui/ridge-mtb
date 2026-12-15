@@ -1,0 +1,13 @@
+路线数据 © OpenStreetMap contributors，ODbL 1.0。
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+下列 GPX 坐标和由其生成的路线数据库按 ODbL 1.0 提供。名称及分级为编辑整理，未实地核验。
+高程估算使用 Mapzen Terrain Tiles，Terrarium z12，约每 20 米采样，五点加权平滑。
+Terrain data courtesy of the U.S. Geological Survey (SRTM / GMTED2010) and other contributors.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+https://registry.opendata.aws/terrain-tiles/
+
+100  龙井山环线  4361021, 571884283, 518595714, 504566484, 664092582, 28910536, 583614082, 504566480, 981626785, 981626786
+101  安吉林道爬坡  1517772372
+102  九溪至乾龙路  981902591, 981902590, 981902546, 1566536103, 1566536081, 981902588, 981902587, 981902570, 981902571, 981902572, 981902573, 981902574, 981902575, 981902576, 981902577, 981902578, 981902579, 981902580, 981902583, 981902584, 981902585, 572766876
+103  临安山间公路  591018569

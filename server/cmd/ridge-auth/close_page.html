@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注销 RIDGE 账号</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{font-family:system-ui,"PingFang SC",sans-serif;background:#f0f1ed;color:#1b241e;margin:0;padding:24px 16px;line-height:1.6}
+main{max-width:570px;margin:auto}header{display:flex;gap:9px;align-items:center;padding:6px 0 20px;font-size:23px;letter-spacing:-1px;font-weight:950;font-style:italic}
+em{display:block;width:32px;height:20px;background:#296047;clip-path:polygon(0% 100%,46% 0%,65% 0%,21% 100%,31% 100%,72% 8%,100% 100%,78% 100%,68% 59%,50% 100%)}
+section{background:white;border-radius:23px;padding:clamp(18px,5vw,32px);box-shadow:0 6px 25px #182e2010}
+h1,h2,p{margin:0 0 10px}h1{font-size:25px}h2{font-size:20px}p,li{color:#49564e;font-size:15px}ul{padding-left:21px;margin:12px 0 0}li+li{margin-top:8px}
+hr{border:0;border-top:1px solid #e0e6e0;margin:21px 0}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input,button{padding:13px;border-radius:13px;border:1px solid #c9d3ca;background:white;color:inherit;font:inherit;font-size:16px;width:100%;min-width:0}
+label.consent{display:flex;align-items:flex-start;gap:9px;font-weight:400;margin:16px 0;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#205b42;margin:1px 0}
+@media(max-width:369px){.inline{flex-wrap:wrap}.inline button{flex:1}h1{font-size:22px}}
+button{background:#205b42;color:#fff;font-weight:640;border:none;cursor:pointer}button:disabled{opacity:.46;cursor:not-allowed}
+button.secondary{background:#eaf1ed;color:#164c34}button.danger{background:#a5312d}
+div.actions{display:flex;gap:10px;margin-top:16px}.actions button{flex:1}.inline{display:flex;gap:8px}.inline button{width:auto;white-space:nowrap;font-size:14px}
+#status{color:#31563c;margin:12px 0 0;font-size:14px}#status.error{color:#982822}#status:empty{display:none}
+footer{margin:16px 9px;color:#56655a;font-size:13px}
+</style>
+<main>
+<header><em aria-hidden="true"></em>RIDGE</header>
+<section>
+<h1>注销 RIDGE 账号</h1>
+<div id="before">
+<p>无需安装应用。请用注册时的中国大陆手机号验证身份，核对后再决定是否注销。</p>
+<ul>
+<li>账号、个人资料、动态、评论、照片、互动记录和已备份的轨迹会删除，所有设备都会退出登录。</li>
+<li>你将退出车队。仅剩你一人的车队会解散，其他车队由剩余成员继续使用。你发起的约骑及其报名记录会删除。</li>
+<li>手机上的骑行、照片、草稿和收藏会保留，换账号仍可见。请提前导出需要的备份。注销后无法恢复账号。</li>
+</ul>
+<hr>
+</div>
+<div id="identity">
+<h2>验证手机号</h2>
+<p>手机号和验证码仅用于本次核验。验证需要使用短信认证服务，并将验证信息传至新加坡。</p>
+<label for="number">手机号</label>
+<input id="number" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder="11 位手机号">
+<label for="code">短信验证码</label>
+<div class="inline"><input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位验证码"><button id="send" class="secondary" disabled>获取验证码</button></div>
+<label class="consent"><input type="checkbox" id="consent" autocomplete="off">我同意为本次身份核验跨境处理手机号和验证信息。</label>
+<div class="actions"><button id="verify" disabled>验证身份</button></div>
+</div>
+<div id="last" hidden>
+<h2 id="title"></h2>
+<p>请在 5 分钟内输入「注销账号」四个字，再点确认。此操作立即生效，无法撤销。</p>
+<label for="word">确认注销</label>
+<input id="word" autocomplete="off" placeholder="注销账号">
+<div class="actions"><button class="secondary" id="cancel">取消</button><button id="remove" class="danger" disabled>确认注销</button></div>
+</div>
+<div id="done" hidden><h2>账号已注销</h2><p>本次操作已完成，可以关闭此页。</p></div>
+<p role="status" aria-live="polite" id="status"></p>
+<noscript>请允许此网页运行 JavaScript 以验证身份。</noscript>
+</section>
+<footer>短信防滥用记录保留约 25 至 31 小时。常规灾备副本在后续备份成功后按 14 天轮换。若无法接收短信，可在 RIDGE「我的 → 设置 → 账号与隐私」尝试本机号码验证。</footer>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const get=id=>document.getElementById(id);
+let flow='',bound='',ticket='',until=0,expiresCode=0,expire=0,busy=false,request=null;
+function message(text,error=false){get('status').textContent=text;get('status').className=error?'error':''}
+function clear(){
+    ticket=flow=bound=''; expire=expiresCode=0;
+    get('consent').checked=false;
+    get('title').textContent='';
+    get('identity').hidden=false; get('last').hidden=true;
+    get('number').value=get('code').value=get('word').value='';
+}
+function update(){
+    if(!busy && expire && Date.now()>=expire){clear();message('验证已过期，请重新验证。',true)}
+    if(!busy && expiresCode && Date.now()>=expiresCode){
+        flow=bound='';expiresCode=0;get('code').value='';message('验证码已过期，请重新获取。',true);
+    }
+    const remain=Math.max(0,Math.ceil((until-Date.now())/1000));
+    const accepted=get('consent').checked;
+    get('number').disabled=get('consent').disabled=get('code').disabled=get('word').disabled=get('cancel').disabled=busy;
+    get('send').disabled=busy||!accepted||remain>0||!/^1[3-9][0-9]{9}$/.test(get('number').value);
+    get('send').textContent=remain?remain+' 秒后重发':'获取验证码';
+    get('verify').disabled=busy||!accepted||!flow||bound!==get('number').value||!/^[0-9]{6}$/.test(get('code').value);
+    get('remove').disabled=busy||!ticket||get('word').value!=='注销账号';
+}
+async function post(action,fields){
+    if(busy || (action!=='confirm'&&!get('consent').checked))return;
+    busy=true;message('正在处理…');update();
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),17000);
+    request=controller;
+    const started=Date.now();
+    try{
+        const response=await fetch('/v1/auth/account/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:controller.signal,redirect:'error',cache:'no-store',credentials:'omit'});
+        const data=await response.json();
+        if(request!==controller)return;
+        if(!response.ok){
+            const hint={daily_limit:'今天的短信次数已用完，请稍后再试。',rate_limited:'请求过于频繁，请稍后再试。',unauthorized:action==='confirm'?'本次操作未能确认，请重新验证。':'验证码有误或已过期，请核对。',code_exhausted:'请重新获取验证码。',account_mismatch:'该号码未关联可注销的账号。',preview_closed:'当前无法发送短信，请稍后再试。'};
+            if(action==='confirm'&&response.status===401)clear();
+            if(action==='verify' && (data.error==='code_exhausted'||data.error==='account_mismatch')){
+                flow=bound='';expiresCode=0;get('code').value='';
+            }
+            message(hint[data.error]||'服务暂不可用，请稍后重试。',true);return;
+        }
+        if(action==='send' && data.flowId){
+            flow=data.flowId;bound=fields.phone;until=started+60000;expiresCode=started+300000;
+            get('code').value='';message('验证码已发送，5 分钟内有效。');
+        }else if(action==='verify' && data.ticket){
+            clear();ticket=data.ticket;expire=started+300000;
+            get('identity').hidden=true;get('last').hidden=false;
+            get('title').textContent='手机尾号 '+data.lastFour;message('');
+        }else if(action==='confirm' && data.deleted===true){
+            clear();get('identity').hidden=get('before').hidden=true;get('done').hidden=false;message('');
+        }else throw Error();
+    }catch(e){if(request===controller)message(action==='confirm'?'无法确认结果。请先检查登录状态，再决定是否重试。':'请求未完成，请稍后重试。',true)}
+    finally{clearTimeout(timer);if(request===controller){request=null;busy=false;update()}}
+}
+get('number').oninput=()=>{if(bound!==get('number').value){flow=bound='';expiresCode=0;get('code').value='';message('')}update()};
+get('consent').onchange=get('word').oninput=get('code').oninput=update;
+get('send').onclick=()=>post('send',{phone:get('number').value});
+get('verify').onclick=()=>post('verify',{phone:bound,flowId:flow,code:get('code').value});
+get('cancel').onclick=()=>{clear();update();message('已取消，账号仍然保留。')};
+get('remove').onclick=()=>{if(window.confirm('确认永久注销这个 RIDGE 账号？'))post('confirm',{ticket,confirm:get('word').value})};
+window.addEventListener('pagehide',()=>{
+    if(request)request.abort();
+    request=null;busy=false;clear();message('');update();
+});setInterval(update,1000);update();
+</script>
+</html>

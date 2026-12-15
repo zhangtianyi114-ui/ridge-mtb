@@ -1,0 +1,73 @@
+RIDGE · 体验版素材说明
+
+骑行偏好与记录页 · FR 自由骑
+Red Bull Joyride 2018 in Whistler, BC
+© Kike Abelleira, Wikimedia Commons, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:CWX_WHISTLER_joyride_byKikeAbelleira-7303263.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+封面由原照转码并按屏幕比例取景。该照片及其裁切版沿用上述许可。
+
+摄影作品
+照片来自 Unsplash，经过裁剪、调色和压缩。骑友名称与动态为本地示例，与照片中的人物及摄影师无关。
+
+林道腾跃  @dhika88
+https://unsplash.com/photos/US06QF_sxu8
+骑手头像  @clementdelhaye
+https://unsplash.com/photos/ADyXnVJUyf8
+山间单车  @naturelensephotographer
+https://unsplash.com/photos/uMVjnoEDGG0
+山脊骑行  @greg_rosenke
+https://unsplash.com/photos/8F47XWiUPrQ
+悬崖  @vaccinium
+https://unsplash.com/photos/9qsK2QHidmg
+尘土弯道  @axelbrunst
+https://unsplash.com/photos/yr22qT5pqw4
+林间小径  @sunilcsharma
+https://unsplash.com/photos/pGu1Lj3lzJo
+林间晨光、过弯及绿荫骑行  @timberfoster
+https://unsplash.com/photos/qrIy8dBzCVU
+https://unsplash.com/photos/CoSJhdxIiik
+https://unsplash.com/photos/M-YXsRRml_w
+
+照片许可
+https://unsplash.com/license
+
+地形
+取自 Mapzen Terrain Tiles 的美国区域样本，经平滑、重着色和裁剪制成纹理。图上的路线、标记和地名为虚构示例。
+United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+轨迹与地图
+东坪山轨迹为本地模拟 GPX 样例，仅作地图展示。联网底图由 Mapbox 提供。
+地图数据来源及相关选项见地图信息按钮。
+
+天气
+地理路线使用 Open-Meteo 小时预报（CC BY 4.0）。模拟试骑的天气和风场为演示数据。云雾、山体轮廓和天气图层由程序绘制。
+
+字体
+Inter、Barlow、Barlow Semi Condensed，采用 SIL Open Font License 1.1。
+
+底栏折射和动效
+Kyant0/AndroidLiquidGlass，Copyright 2025 Kyant，Apache License 2.0。
+RIDGE 改写了圆角距离场、折射与色散取样，增加了亮度控制和交互响应。
+https://github.com/Kyant0/AndroidLiquidGlass
+底栏分层与节奏参考 compose-miuix-ui 和 KernelSU v3.3.1 的 FloatingBottomBar。
+https://github.com/tiann/KernelSU/tree/v3.3.1/manager/app/src/main/java/me/weishu/kernelsu/ui/component
+AndroidX DynamicAnimation，Android Open Source Project，Apache License 2.0。
+路线数据 © OpenStreetMap contributors，ODbL 1.0。
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+下列 GPX 坐标和由其生成的路线数据库按 ODbL 1.0 提供。名称及分级为编辑整理，未实地核验。
+高程估算使用 Mapzen Terrain Tiles，Terrarium z12，约每 20 米采样，五点加权平滑。
+Terrain data courtesy of the U.S. Geological Survey (SRTM / GMTED2010) and other contributors.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+https://registry.opendata.aws/terrain-tiles/
+
+100  龙井山环线  4361021, 571884283, 518595714, 504566484, 664092582, 28910536, 583614082, 504566480, 981626785, 981626786
+101  安吉林道爬坡  1517772372
+102  九溪至乾龙路  981902591, 981902590, 981902546, 1566536103, 1566536081, 981902588, 981902587, 981902570, 981902571, 981902572, 981902573, 981902574, 981902575, 981902576, 981902577, 981902578, 981902579, 981902580, 981902583, 981902584, 981902585, 572766876
+103  临安山间公路  591018569
+
+首次引导与装备手册
+引导与产品照片来源详见随包 gear-sources.json。前叉说明与序列号图示来自 SR SUNTOUR 中文手册和标识位置说明。型号、商标和资料归各权利人所有，具体参数请核对对应年份的厂商资料。

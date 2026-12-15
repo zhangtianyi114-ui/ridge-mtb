@@ -1,0 +1,19 @@
+# Android local configuration and generated output
+android/local.properties
+android/.gradle/
+android/**/build/
+android/.idea/
+android/.kotlin/
+*.apk
+*.idsig
+*.jks
+*.keystore
+
+# Runtime secrets and local data
+.env
+.env.*
+**/secrets/
+**/*.log
+**/__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,29 @@
+.product,.workshop,:root[data-theme^=dark] .workshop{background:#eeede8}
+:root[data-theme^=dark] .product{background:#dbdfdc}
+.partIcon,.workshop .showbike .bicycle{width:100%;height:100%;min-height:0;max-height:100%;display:block}
+.product.example{padding:6px}
+.detailPic{height:190px}
+#viewer>.partIcon{height:min(65vh,85vw);max-height:420px}
+.guideArt{height:128px;margin:14px 0;padding:8px}
+.workshop .showbike{width:56%;flex-shrink:0}
+.workshop .showbike .bicycle{height:auto}
+.workshop .showbike i{font-size:11px;margin-top:3px}
+.workshop small{line-height:1.5}
+.hero:not(.custom){aspect-ratio:1.48;background:#eeede8;color:#222623}
+.hero:not(.custom):after{display:none}
+.hero:not(.custom) .stamp{text-shadow:none}
+.hero:not(.custom) .bicycle{width:100%;display:block}
+.hero:not(.custom) .mapArt{position:absolute;left:7%;width:86%;top:50%;transform:translateY(-50%)}
+.mapArt .point{display:grid;place-items:center}
+.hero:not(.custom) .herofoot{bottom:1px;font-weight:600}
+.buildNote{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dim)}
+.sourcesHint{font-size:13px;color:var(--dim);margin:9px 0 13px}
+.cat .product{padding:6px}
+.spot .product{height:97px}
+@media(max-width:350px){.workshop .showbike{width:50%}.workshop small{max-width:116px}.hero:not(.custom){aspect-ratio:1.4}}
+/* A repeated tap still has a 44px target on the narrowest phone. */
+.mapArt .point{width:44px;height:44px}
+.mapArt .point:before{display:grid;place-items:center}
+.hero:not(.custom) .stamp,.hero:not(.custom) .herofoot{pointer-events:none}
+.hero:not(.custom) .herofoot button{pointer-events:auto}
+@media(max-width:366px){.hero:not(.custom){aspect-ratio:1.38}}

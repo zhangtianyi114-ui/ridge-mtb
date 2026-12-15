@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">RIDGE</string>
+    <color name="graphite">#0E0F11</color>
+    <style name="RidgeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/graphite</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#BFFA4D</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/graphite</item>
+    </style>
+</resources>

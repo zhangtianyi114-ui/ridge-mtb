@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>RIDGE · 运营管理</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/trails.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+  <symbol id="ridge" viewBox="0 0 40 40"><path d="M0 32 17.6 8H24L12.6 23.9H17L27.8 9 38.5 32H30.3L26 21.6 18.6 32Z"/></symbol>
+  <symbol id="overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 5h11m5 0h2M3 12h2m5 0h11M3 19h9m5 0h4"/><circle cx="16.5" cy="5" r="2.5"/><circle cx="7.5" cy="12" r="2.5"/><circle cx="14.5" cy="19" r="2.5"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4c6-4 9 4 15 0v10c-6 4-9-4-15 0"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h9.5a3 3 0 1 1 0 6H6a3 3 0 0 0 0 6h9.5"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-4l2 2M21 4v5h-5M21 13a9 9 0 0 1-16 4l-2-2m0 5v-5h5"/></symbol>
+  <symbol id="logout" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m7-13 5 5-5 5m5-5H9"/></symbol>
+  <symbol id="group" viewBox="0 0 24 24"><path d="M2 20v-1a6.5 6.5 0 0 1 13 0v1m2-7a5 5 0 0 1 5 5v2M15 3a4 4 0 0 1 0 8"/><circle cx="8.5" cy="7" r="4"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-6 4-4 4-2-2"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v17h18M7 15v-4m5 4V6m5 9V9"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V8a5 5 0 0 1 10 0v2m-5 3v4"/></symbol>
+</svg>
+<noscript>请允许此页面运行 JavaScript，再重新加载。</noscript>
+<section id="entry" hidden>
+  <form id="login" class="surface">
+    <div class="logo"><svg aria-hidden="true"><use href="#ridge"/></svg><strong>RIDGE</strong></div>
+    <h1>连接管理后台</h1>
+    <p id="entry-help">请从本机管理脚本打开此页，或输入管理令牌。用完后请退出。</p>
+    <label for="token">管理令牌</label>
+    <input id="token" type="password" required autocomplete="off" spellcheck="false" maxlength="1024" aria-describedby="entry-help">
+    <p class="field-error" id="login-error" role="alert" hidden></p>
+    <button class="button primary" type="submit">连接</button>
+  </form>
+</section>
+<div id="console" hidden>
+  <aside class="rail">
+    <div class="logo"><svg aria-hidden="true"><use href="#ridge"/></svg><strong>RIDGE</strong></div>
+    <p class="rail-label">运营管理</p>
+    <nav aria-label="主导航">
+      <button data-page="summary" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#overview"/></svg>使用概况</button>
+      <button data-page="trails"><svg class="icon" aria-hidden="true"><use href="#route"/></svg>车场路线</button>
+      <button data-page="control"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>云控与更新</button>
+      <button data-page="moderation"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg>举报审核<span class="badge" id="pending-count" hidden></span></button>
+    </nav>
+    <svg class="contours" id="contours" viewBox="0 0 220 380" aria-hidden="true"></svg>
+    <div class="rail-foot">
+      <b>RIDGE 管理后台</b>
+      <span>北京时间 · UTC+8</span>
+    </div>
+    <button id="logout-button" aria-label="退出管理后台"><svg class="icon" aria-hidden="true"><use href="#logout"/></svg><span>退出</span></button>
+  </aside>
+  <main>
+    <header class="pair">
+      <div>
+        <h1 id="title" tabindex="-1">使用概况</h1>
+        <p id="subtitle" class="hint"></p>
+      </div>
+      <button class="button" id="reload"><svg class="icon small" aria-hidden="true"><use href="#refresh"/></svg>刷新</button>
+    </header>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <p id="loading" role="status" hidden>正在读取数据…</p>
+    <section id="summary" class="stack" hidden>
+      <div class="kpis" id="kpis"></div>
+      <div class="analytics">
+        <section class="surface trend">
+          <div class="pair panel-head">
+            <h2>账号趋势</h2>
+            <div class="group" id="period" aria-label="展示天数" role="group">
+              <button data-days="7" aria-pressed="false">近 7 天</button>
+              <button data-days="30" aria-pressed="true">近 30 天</button>
+            </div>
+          </div>
+          <div class="legend cluster">
+            <span>活跃账号</span>
+            <span>新注册</span>
+          </div>
+          <div id="plot" role="group" tabindex="0" aria-label="账号趋势图，可用左右方向键逐日查看">
+            <svg id="graph" aria-hidden="true"></svg>
+          </div>
+          <div id="reading" class="cluster" aria-live="polite"></div>
+          <details id="day-table">
+            <summary>查看每日明细</summary>
+            <div class="scroll-table">
+              <table>
+                <thead><tr><th>日期</th><th>活跃账号</th><th>新注册</th><th>活跃安装</th></tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+        <section class="surface installs">
+          <h2>活跃安装</h2>
+          <div class="pair" id="install-stats"></div>
+          <div class="pair version-caption"><h3>版本分布</h3><span class="hint">近 30 天</span></div>
+          <div id="versions"></div>
+          <p class="hint">仅统计同意上报的安装，按最后上报版本归类。同一人换机或重装可能重复计数。</p>
+        </section>
+      </div>
+      <section class="surface">
+        <div class="pair panel-head"><h2>社区与备份</h2><button class="link" id="review-now">查看举报<svg class="icon small" aria-hidden="true"><use href="#chevron"/></svg></button></div>
+        <dl id="community"></dl>
+      </section>
+      <p class="hint" id="definition"></p>
+    </section>
+    <section id="trails" class="stack" hidden></section>
+    <section id="control" class="stack" hidden>
+      <div class="pair channels">
+        <div id="channels" role="group" aria-label="发布渠道" class="group"></div>
+        <span id="revision" class="hint"></span>
+      </div>
+      <form id="settings">
+        <div class="columns">
+          <div class="stack">
+            <section class="surface">
+              <h2>功能开关</h2>
+              <p class="hint">按当前渠道生效。其他渠道保持原设置。</p>
+              <div id="features"></div>
+            </section>
+            <section class="surface stack">
+              <div class="pair">
+                <h2><label for="announcement">应用公告</label></h2>
+                <span class="hint" id="notice-count"></span>
+              </div>
+              <textarea id="announcement" rows="4" placeholder="输入骑友会看到的公告，留空可撤下" aria-describedby="notice-count" maxlength="320"></textarea>
+            </section>
+          </div>
+          <section class="surface update">
+            <h2>版本更新</h2>
+            <p class="hint" id="update-help"></p>
+            <div class="fields">
+              <label>版本名<input id="release-name" required placeholder="例如 1.2.3" spellcheck="false" autocomplete="off" maxlength="32"></label>
+              <label>版本号<input id="release-code" inputmode="numeric" type="text" required maxlength="10" autocomplete="off"></label>
+            </div>
+            <div class="field">
+              <label for="release-url">更新地址</label>
+              <input id="release-url" type="url" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="url-hint">
+              <p id="url-hint" class="hint"></p>
+              <button type="button" class="link" id="fill-url">填入渠道地址</button>
+            </div>
+            <div class="field">
+              <label for="minimum">最低建议版本号</label>
+              <input id="minimum" type="text" inputmode="numeric" maxlength="10" required aria-describedby="minimum-help" autocomplete="off">
+              <p id="minimum-help" class="hint">填 0 关闭重点提醒。只提示更新，保留骑行和离线功能。</p>
+            </div>
+            <div class="field">
+              <div class="pair">
+                <label for="release-notes">更新说明</label>
+                <span class="hint" id="notes-count"></span>
+              </div>
+              <textarea id="release-notes" rows="4" placeholder="列出本次更新带来的变化" aria-describedby="notes-count" maxlength="1200"></textarea>
+            </div>
+          </section>
+        </div>
+        <div class="publish pair">
+          <p id="draft-state" class="hint"></p>
+          <div class="cluster">
+            <button type="button" id="undo" class="button" disabled>还原</button>
+            <button type="submit" id="publish" class="button primary" disabled>核对并发布</button>
+          </div>
+        </div>
+      </form>
+      <section class="surface">
+        <h2>发布记录</h2>
+        <p class="hint">恢复历史设置会新建一条记录。安装过的应用不会降级。</p>
+        <div id="history"></div>
+      </section>
+    </section>
+    <section id="moderation" class="stack" hidden>
+      <div id="queue" class="stack"></div>
+    </section>
+  </main>
+</div>
+<dialog id="confirm" aria-labelledby="dialog-title">
+  <h2 id="dialog-title"></h2>
+  <p id="dialog-summary"></p>
+  <div id="dialog-details"></div>
+  <div class="dialog-actions">
+    <button class="button" id="cancel" autofocus>取消</button>
+    <button class="button primary" id="accept">确认</button>
+  </div>
+</dialog>
+<div id="result" role="status" hidden></div>
+</body>
+</html>

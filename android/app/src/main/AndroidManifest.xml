@@ -1,0 +1,45 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.RECEIVE_USER_PRESENT" tools:node="remove"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <application android:name=".RidgeApp"
+        android:label="@string/app_name" android:theme="@style/RidgeTheme"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true" tools:targetApi="33"
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/extract"
+        android:supportsRtl="true">
+        <!-- Delay only the map SDK. Lifecycle, Emoji and other startup
+             initializers continue to use the shared AndroidX provider. -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false" tools:node="merge">
+            <meta-data android:name="com.mapbox.maps.loader.MapboxMapsInitializer" tools:node="remove"/>
+            <meta-data android:name="com.mapbox.common.MapboxSDKCommonInitializer" tools:node="remove"/>
+        </provider>
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".FusionPolicyActivity" android:exported="false">
+            <intent-filter>
+                <action android:name="com.fusion.auth"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <service android:name=".TrackService" android:exported="false"
+            android:foregroundServiceType="location" android:stopWithTask="false"/>
+    </application>
+</manifest>
