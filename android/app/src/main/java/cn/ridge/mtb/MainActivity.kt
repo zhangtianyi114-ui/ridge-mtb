@@ -242,6 +242,7 @@ internal fun Page(key:String){
         "live" -> LiveRide()
         "history" -> History()
         "library" -> PrivateRoutes()
+        "submit" -> RouteSubmissions(id.toLongOrNull())
         "private" -> PrivateRoutePage(id.toLong())
         "backup" -> RideBackupPage()
         "here" -> HereMap()

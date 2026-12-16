@@ -105,3 +105,21 @@ internal fun decodePark(obj:JsonObject,detail:Boolean,distanceM:Int):ParkTrail? 
     }
     return ParkTrail(park,status,note,checked,expires,samples,track)
 }
+
+
+internal fun decodeSubmission(obj:JsonObject,detail:Boolean,distance:Int):List<Fix>{
+    require(listOf("park","validUntil","samples","checkedAt","status","advisory").all{obj[it]?.isJsonNull!=false})
+    require(distance in 10..300000)
+    if(!detail){require(!obj.has("points"));return emptyList()}
+    val points=obj.getAsJsonArray("points")
+    require(points.size() in 2..5000)
+    val result=points.mapIndexed{i,row->
+        val pair=row.asJsonArray
+        require(pair.size()==2)
+        Fix(pair[0].integer(-85_051_128..85_051_128)/1e6,pair[1].integer(-180_000_000..180_000_000)/1e6,
+            null,0f,0L,0L,startSegment=i==0)
+    }
+    require(result.zipWithNext().all{(a,b)->geoDistance(a,b)<=1000.0})
+    require(abs(TrackGeometry(result).meters-distance)<=1.0)
+    return result
+}

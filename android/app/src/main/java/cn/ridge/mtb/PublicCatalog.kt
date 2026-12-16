@@ -28,7 +28,7 @@ internal sealed interface CatalogRow {
     data class Trail(
         override val id:Long,override val title:String,override val date:Instant,override val text:String,
         val city:String,val difficulty:Int,val distance:Int,val climb:Int,
-        val park:ParkTrail?=null
+        val park:ParkTrail?=null, val category:String?=null, val sharedPath:List<Fix> = emptyList()
     ):CatalogRow
 }
 
@@ -83,10 +83,12 @@ internal object PublicCatalog {
                 obj.get(if(detail)"body" else "preview").asString,obj.required("author"),obj.identifier("trailId"))
             CatalogKind.TRAILS->{
                 val distance=obj.get("distanceM").asString.toInt().also{require(it>0)}
+                val category=obj["category"]?.asString?.also{require(it in routeTypes)}
+                val public=if(category!=null)decodeSubmission(obj,detail,distance) else emptyList()
                 CatalogRow.Trail(id,obj.required("name"),published,
                     if(detail)obj.get("description")?.takeUnless{it.isJsonNull}?.asString.orEmpty() else "",obj.required("city"),
                     obj.get("difficulty").asString.toInt().also{require(it in 1..5)},distance,
-                    obj.get("ascentM").asString.toInt().also{require(it>=0)},decodePark(obj,detail,distance))
+                    obj.get("ascentM").asString.toInt().also{require(it>=0)},if(category==null)decodePark(obj,detail,distance) else null,category,public)
             }
         }
     }

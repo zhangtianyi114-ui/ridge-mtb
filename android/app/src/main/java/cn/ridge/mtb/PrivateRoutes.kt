@@ -78,6 +78,7 @@ internal fun PrivateRoutes(){
                 TextBlock("仅保存在本机。带时间的轨迹可存入骑行历史，路线可收藏并跟骑。文件上限 8 MB、5 万个定位点。",Muted,14)
                 if(issue.isNotEmpty())TextBlock(issue,Sunny,14)
             }
+            item{RowItem(Ic.Share,"我的投稿","管理公开副本、查看审核结果"){nav.open("submit")}}
             if(routes.isEmpty())item {TextBlock("还没有私人路线。也可以在骑行报告里将一次骑行存为路线。",Body,15)}
             items(routes,key={it.id}){row->
                 Box(Modifier.fillMaxWidth().panel(18)){
@@ -145,6 +146,7 @@ internal fun PrivateRoutePage(id:Long){
             item { RowItem(Ic.Star,if(row.favorite)"取消收藏" else "收藏并置顶"){
                 scope.launch{withContext(Dispatchers.IO){db.writableDatabase.execSQL("UPDATE private_routes SET favorite=1-favorite WHERE id=?",arrayOf(id))};refresh++}
             } }
+            item{RowItem(Ic.Share,"投稿到公开路线","先裁剪预览，再单独确认"){nav.open("submit/$id")}}
             if(nav.tracker.current?.setup?.privateId!=id)item{RowItem(Ic.Trash,"删除本机路线",color=Alert){removing=true}}
         }
     }

@@ -14,7 +14,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
+import androidx.compose.ui.platform.LocalContext
 
 private val publishedFormat=DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")
 
@@ -180,7 +181,7 @@ private fun PublicRow(r:CatalogRow,detail:Boolean){
     val date=publishedFormat.format(r.date.atZone(ZoneId.systemDefault()))
     val meta=when(r){
         is CatalogRow.Post->r.author
-        is CatalogRow.Trail->r.city+" · 难度 ${r.difficulty}/5"
+        is CatalogRow.Trail->(routeTypes[r.category]?.let{"骑友投稿 · $it · "}?:"")+r.city+" · 难度 ${r.difficulty}/5"
     }
     Label(meta,14,Accent,true,lines=2)
     Gap(8)
@@ -191,7 +192,25 @@ private fun PublicRow(r:CatalogRow,detail:Boolean){
         Gap(14)
         Row{
             DataPair("总距离",decimal(r.distance/1000.0,2),24,"km",Modifier.weight(1f))
-            DataPair("累计爬升",r.climb.toString(),24,"m",Modifier.weight(1f))
+            if(r.category==null)DataPair("累计爬升",r.climb.toString(),24,"m",Modifier.weight(1f))
+        }
+    }
+    if(detail && r is CatalogRow.Trail && r.sharedPath.isNotEmpty()){
+        val scope=rememberCoroutineScope()
+        val ctx=LocalContext.current
+        Gap(16)
+        TracePlot(r.sharedPath,Modifier.fillMaxWidth().height(260.dp).panel(16),bright=Daylight)
+        Gap(12)
+        TextBlock("仅含投稿人确认公开的路段，起终点可能已裁剪。出发前请核实通行条件。",Body,14)
+        Gap(12)
+        Action("保存到我的路线",Modifier.fillMaxWidth(),Ic.Save){
+            scope.launch{
+                try{
+                    val key=withContext(Dispatchers.IO){nav.tracker.db.storeRoute(r.title,r.sharedPath)}
+                    nav.open("private/$key")
+                }catch(e:CancellationException){throw e}
+                catch(_:Exception){ctx.hint("无法保存，请检查手机空间")}
+            }
         }
     }
     if(r.text.isNotBlank()){
