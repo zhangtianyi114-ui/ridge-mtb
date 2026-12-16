@@ -4,7 +4,7 @@
 
 ## 公开只读目录
 
-基础地址为 `https://trails.maplezhang.top`。仅接受 GET 和 HEAD。列表默认每页 20 条，通过 `limit` 选择 1 至 30 条。下一页沿用响应的 `nextCursor` 作为 `cursor`，值为 null 表示没有下一页。ID 是十进制字符串，长度按 PostgreSQL bigint 支持。发布时间为带时区的 RFC 3339 格式。
+服务根地址按构建环境独立配置。仅接受 GET 和 HEAD。列表默认每页 20 条，通过 `limit` 选择 1 至 30 条。下一页沿用响应的 `nextCursor` 作为 `cursor`，值为 null 表示没有下一页。ID 是十进制字符串，长度按 PostgreSQL bigint 支持。发布时间为带时区的 RFC 3339 格式。
 
 | 路径 | 返回内容 |
 | --- | --- |
@@ -19,7 +19,7 @@
 
 ## 本地验证
 
-Go 模块声明最低版本 1.26，本次构建使用 Go 1.27.5、pgx 5.13.0。独立集成测试需要 Go、C 编译器以及 PostgreSQL 16 的 initdb、pg_ctl、psql 加入 PATH，使用普通 Linux 用户运行。脚本创建独立且仅本机 Unix 套接字可见的临时集群，验证目录后才写入合成数据，退出时移除这次测试创建的临时目录。
+Go 模块声明最低版本 1.26。独立集成测试需要 Go、C 编译器以及 PostgreSQL 16 的 initdb、pg_ctl、psql 加入 PATH，使用普通 Linux 用户运行。脚本创建独立且仅本机 Unix 套接字可见的临时集群，验证目录后才写入合成数据，退出时移除这次测试创建的临时目录。
 
 ```bash
 go mod verify
@@ -50,12 +50,45 @@ sudo journalctl -u ridge-api.service --since '1 hour ago' --no-pager
 | 路径 | 用途 | 请求体上限 |
 | --- | --- | --- |
 | `/v1/community/club` | 文字动态、消息、评论、点赞、举报和删除 | 16 KB |
-| `/v1/community/photo` | 带一张照片的文字动态，按需取缩略图或原帖图 | 2 MB |
+| `/v1/community/photo` | 带照片的文字动态，按需取缩略图或原帖图 | 2 MB |
 | `/v1/community/teams` | 查找、创建、加入和退出车队，队员名单、约骑和报名 | 16 KB |
-| `/v1/rides/backup` | 个人轨迹的列表、单条备份、取回和删除 | 2 MB |
+| `/v1/rides/backup` | 兼容旧版轨迹列表、备份、取回和删除 | 2 MiB |
+| `/v2/rides/backup` | 私密完整报告的列表、备份、恢复和删除 | 2 MiB |
+| `/v1/community/route-submissions` | 裁剪后的路线投稿、个人列表和撤回 | 256 KiB |
 
 队名、地区和简介对登录用户可见，队员和约骑详情只对队友开放。退出车队前若是最后一名成员，需确认解散。不会实时共享队员位置。
 
-轨迹备份只接收用户主动确认的已保存 GPS 记录。每账号最多 32 条、合计 16 MiB，每条最多 5 万点。相同内容去重。取回后可查看轨迹或保存为 GPX，不能直接恢复照片、分趟或本机历史。数据存放于新加坡，按账号隔离，未做端到端加密。
+## 0.11.0 内测接口
 
-在旧库上升级时，依次核对 deploy 下的 05、06、07 增量脚本、请求体限制和对应的 ridge-auth 版本。2026 年 12 月 15 日已完成这次升级。测试用 `bash tests/isolated.sh` 创建隔离库，禁止把演示内容写入生产环境。
+现有环境如已执行 01 至 12，在隔离库按顺序应用 `deploy/13-reports.sql` 和 `deploy/14-submissions.sql`。迁移完成后再启动对应版本的公开目录、认证服务与管理后台。反向代理需将上表中的两个新 POST 路径精确转到 ridge-auth，覆盖客户端传入的 X-Ridge-Peer，设置与应用一致的请求体限制。不要记录正文、轨迹、会话令牌或具体位置。管理入口保持仅本机访问。本文没有执行线上迁移。
+
+### 私密报告
+
+- `put` 携带 confirmed、稳定 UUID recordId、RGT1 轨迹 packet、报告 report 和两份摘要 sha256、reportSha256。二进制字段使用 Base64，摘要为原始字节的 SHA-256 小写十六进制。服务端从会话确定账号。报告字段按白名单接收，最多 256 KiB。重复请求沿用同一备份。同一编号对应不同轨迹，或相同轨迹对应不同报告时返回 409，保留原件。
+- `list` 只传摘要，`get` 按备份 id 返回数据。旧版缺少 report 的轨迹支持预览、GPX 导出和删除。保留原始报告的设备可主动重新备份同一轨迹以补齐报告。每账号上限 32 条、总计 16 MiB，单条至多 50,000 点。未做端到端加密。
+- `delete` 需传 id、confirmed。云端删除与清理手机记录分开。客户端先保存本机，再调度需要联网的工作。临时故障指数退避，反复失败后可手动重试。切换账号、退出、撤回自动备份会取消等待任务并使旧授权失效。照片、私人路线库、图文草稿不进入报告。
+- 既有新加坡服务不作为国内内测地址。国内正式运营需独立核验存储、备份、删除及灾难恢复，不能仅凭域名判断数据位置。
+
+### 路线审核
+
+`submit` 接受 confirmed、clientId、name、city、category、difficulty 和 points。类型为 road、greenway、mountain 或 tour，难度 1 至 5。points 为 2 至 5,000 个整数坐标对，顺序为纬度、经度，单位百万分之一度。只上传用户看到的裁剪副本。客户端不附加原始路线名称、海拔、设备、时间或骑行 id。重复提交沿用同一 clientId。每人同时最多 10 个待审项目。用户可用 `list` 和 before 分页，或用 `withdraw`、id 和 confirmed 撤回。
+
+本机管理端通过 `GET /admin/route-submissions?offset=0` 读取审核队列，每页 10 条。POST 同一路径，用 id、confirmed 和 action 执行 publish、return 或 withdraw，退回需填写 reason。待审内容不进入公开目录。审核通过后在公开路线列表显示 category，详情增加裁剪后的 points，不提供爬升实测值。撤回时删除投稿点并下架公开副本，已有的第三方副本无法收回。公开列表沿用上文的短时缓存。
+
+## Android 和服务端联合验证
+
+在已具备 Go 工具链、adb、Android SDK 和本地 `postgres:17-alpine` 镜像的开发机上使用。Docker 脚本禁止拉取镜像，数据库只监听临时 Unix 套接字，运行于无网络的容器，退出即清理。单独测试服务端可在 server 目录运行 `bash tests/docker.sh -race`。非 Docker 环境沿用 `tests/isolated.sh`。
+
+以下命令从仓库根目录执行。请选择无真实数据、未登录、无未完成骑行的专用 Android 模拟器，替换序列号。测试会暂时关闭该模拟器的 Wi-Fi 和移动数据，再恢复两者。需要初始两者均开启。测试包与预览包共用内测应用 ID。
+
+```bash
+export RIDGE_ANDROID_TEST_SERIAL=emulator-5582
+cd android
+RIDGE_TEST_ORIGIN=https://127.0.0.1:19463 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s "$RIDGE_ANDROID_TEST_SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s "$RIDGE_ANDROID_TEST_SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+cd ../server
+bash tests/docker.sh -race -timeout 5m
+```
+
+TestAndroidLoopback 只在指定模拟器时启用。Go 测试启动临时 HTTPS 服务并创建两个虚构会话。测试进程只信任本次测试证书，通过 adb reverse 连接本机，完成后撤销映射。验证内容包括旧表升级、重复导入、断网保存、恢复联网后首次返回 503、WorkManager 重试、重复上传、单条与批量恢复、切换账号、删除、图文发送与草稿恢复。内测 APK 不包含测试账号、服务端密钥或测试证书。
