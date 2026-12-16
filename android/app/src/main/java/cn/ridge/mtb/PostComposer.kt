@@ -103,6 +103,7 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
     var busy by remember{mutableStateOf(false)}
     var locating by remember{mutableStateOf(false)}
     var working by remember{mutableStateOf(false)}
+    var uploaded by remember{mutableIntStateOf(-1)}
     var dialog by remember{mutableStateOf("")}
     var error by remember{mutableStateOf("")}
     var account by remember{mutableStateOf<Account?>(null)}
@@ -140,7 +141,7 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
         if(!active || locked || !draft.hasContent)return
         val owner=account?.id
         if(send && (!canPublish || owner==null || !draft.ready))return
-        working=true;dialog="";error=""
+        working=true;dialog="";error="";uploaded=-1
         focus.clearFocus()
         scope.launch{
             var stored=false
@@ -154,7 +155,7 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
                 }
                 val photos=db.clubPictures(draft.media)
                 val result=api.send("publish",body=draft.text,clientId=draft.client,pictures=photos,
-                    topic=draft.topic,area=draft.area,owner=owner)
+                    topic=draft.topic,area=draft.area,owner=owner,progress={uploaded=it})
                 check(result.getLong("id")>0)
                 val removed=try{box.remove(draft);true}catch(c:CancellationException){throw c}catch(_:Exception){false}
                 ctx.hint(if(removed)"已发布到骑友圈" else "发布成功，草稿未能移除")
@@ -227,10 +228,16 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
                 Modifier.touch{storeOrSend(false)}.padding(10.dp,14.dp))
             if(checking)Label("…",14,Muted,mod=Modifier.padding(15.dp))
             else if(account==null)AccountEntry{checkAccount++}
-            else Action(if(working)"处理中" else "发布",Modifier.widthIn(min=75.dp),
+            else Action(when{working && uploaded in 0..99->"$uploaded%";working->"处理中";error.isNotEmpty()->"重试";else->"发布"},Modifier.widthIn(min=75.dp),
                 height=42,textSize=15,enabled=canPublish && !locked && draft.ready){focus.clearFocus();dialog="send"}
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(17.dp,8.dp)){
+            if(working && uploaded>=0){
+                androidx.compose.material3.LinearProgressIndicator(progress={uploaded/100f},modifier=Modifier.fillMaxWidth(),color=Accent)
+                Gap(8)
+                TextBlock(if(uploaded==100)"已上传，正在等待发布确认" else "已上传 $uploaded% · 草稿已保存",Body,14)
+                Gap(10)
+            }
             if(!canPublish){TextBlock("暂时无法发布动态，你可以继续编辑并存入草稿箱。",Sunny,14);Gap(10)}
             if(error.isNotEmpty()){TextBlock(error,Alert,14);Gap(10)}
             if(initial.legacy){

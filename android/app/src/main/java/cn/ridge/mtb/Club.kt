@@ -43,7 +43,7 @@ internal class ClubApi(ctx:Context){
     suspend fun signedInAccount()=withContext(Dispatchers.IO){
         accountLock.withLock{vault.read()}?.takeIf{!it.pendingLogout && it.account.expiresAt>Instant.now()}?.account
     }
-    private suspend fun <T> request(path:String,data:JSONObject,owner:UUID?=null,decode:(HttpsURLConnection)->T):T =
+    private suspend fun <T> request(path:String,data:JSONObject,owner:UUID?=null,progress:((Int)->Unit)?=null,decode:(HttpsURLConnection)->T):T =
         withContext(Dispatchers.IO){
             val session=accountLock.withLock{vault.read()}?.takeIf{
                 !it.pendingLogout && it.account.expiresAt>Instant.now() && (owner==null || owner==it.account.id)
@@ -60,9 +60,18 @@ internal class ClubApi(ctx:Context){
                 conn.setRequestProperty("X-Ridge-Channel",BuildConfig.DISTRIBUTION)
                 conn.setRequestProperty("Content-Type","application/json")
                 val bytes=data.toString().toByteArray()
-                require(bytes.size<=if(path=="photo")2*1024*1024 else 16384)
+                require(bytes.size<=when(path){"photo"->2*1024*1024;"route-submissions"->256*1024;else->16384})
                 conn.setFixedLengthStreamingMode(bytes.size)
-                conn.outputStream.use{it.write(bytes)}
+                conn.outputStream.use{out->
+                    var sent=0
+                    while(sent<bytes.size){
+                        ensureActive()
+                        val size=minOf(65536,bytes.size-sent)
+                        out.write(bytes,sent,size)
+                        sent+=size
+                        if(progress!=null)withContext(Dispatchers.Main){progress(sent*100/bytes.size)}
+                    }
+                }
                 val status=conn.responseCode
                 if(status!=200){
                     val paused=status==503 && runCatching{
@@ -88,6 +97,9 @@ internal class ClubApi(ctx:Context){
         return JSONObject(raw.toString())
     }
 
+    suspend fun routes(owner:UUID,data:JSONObject)=request("route-submissions",data,owner){
+        json(it.inputStream,128*1024)
+    }
     private suspend fun blocks(data:JSONObject,owner:UUID)=request("blocks",data,owner){
         json(it.inputStream,16384)
     }
@@ -121,7 +133,7 @@ internal class ClubApi(ctx:Context){
         }
 
     suspend fun send(action:String,id:Long=0,before:Long=0,body:String="",clientId:String="",
-                     pictures:List<ByteArray> = emptyList(),topic:String="",area:String="",owner:UUID?=null):JSONObject =
+                     pictures:List<ByteArray> = emptyList(),topic:String="",area:String="",owner:UUID?=null,progress:((Int)->Unit)?=null):JSONObject =
         withContext(Dispatchers.IO){
             val data=JSONObject().put("action",action).put("id",id)
             if(action=="publish"){
@@ -143,7 +155,7 @@ internal class ClubApi(ctx:Context){
                 data.put("confirmed",true).put("jpeg",b64(pictures.first()))
                 if(pictures.size>1)data.put("extra",JSONArray(pictures.drop(1).map(::b64)))
             }else data.put("before",before)
-            request(if(pictures.isEmpty())"club" else "photo",data,owner){conn->
+            request(if(pictures.isEmpty())"club" else "photo",data,owner,progress){conn->
                 json(conn.inputStream,327680)
             }
         }
