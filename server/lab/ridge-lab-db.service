@@ -1,0 +1,39 @@
+[Unit]
+Description=RIDGE isolated preview database
+After=local-fs.target
+
+[Service]
+User=ridgelabdb
+Group=ridgelabdb
+RuntimeDirectory=ridge-lab-db
+RuntimeDirectoryMode=0750
+ExecStart=/usr/lib/postgresql/16/bin/postgres -D /var/lib/ridge-labpg
+ExecStartPost=/bin/bash -ec 'for i in {1..60}; do /usr/lib/postgresql/16/bin/pg_isready -q -h /run/ridge-lab-db -p 55432 -U ridgelabdb -d postgres && exit 0; sleep 0.5; done; exit 1'
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+CPUQuota=35%
+MemoryHigh=160M
+MemoryMax=224M
+TasksMax=36
+OOMScoreAdjust=400
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ridge-labpg
+InaccessiblePaths=-/run/postgresql -/var/lib/postgresql -/opt/ridge -/etc/ridge-auth -/etc/ridge-console
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

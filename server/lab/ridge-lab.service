@@ -1,0 +1,35 @@
+[Unit]
+Description=RIDGE invite-only preview
+Requires=ridge-lab.socket ridge-lab-db.service
+After=ridge-lab.socket ridge-lab-db.service
+
+[Service]
+User=ridgelabauth
+Group=ridgelabauth
+SupplementaryGroups=ridgelabdb
+ExecStart=/opt/ridge-lab/ridge-lab
+LoadCredential=lab-key:/etc/ridge-lab/lab-key
+LoadCredential=invites:/etc/ridge-lab/invites
+LoadCredential=download:/etc/ridge-lab/download
+Environment=GOMEMLIMIT=80MiB GOMAXPROCS=1
+CPUQuota=35%
+MemoryHigh=104M
+MemoryMax=144M
+TasksMax=32
+OOMScoreAdjust=450
+Nice=10
+Restart=on-failure
+RestartSec=4
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+InaccessiblePaths=-/run/postgresql -/var/lib/postgresql -/var/lib/ridge-labpg -/opt/ridge -/etc/ridge-auth -/etc/ridge-console -/etc/ridge-lab
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+UMask=0077

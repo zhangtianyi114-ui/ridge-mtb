@@ -1,0 +1,14 @@
+# Import inside trails.maplezhang.top before its catch-all. Never use the main upstream.
+handle_path /ridge-lab/* {
+    request_body {
+        max_size 2MB
+    }
+    reverse_proxy unix//run/ridge-lab.sock {
+        header_up -Cookie
+        header_up X-Ridge-Peer {http.request.remote.host}
+        transport http {
+            dial_timeout 2s
+            response_header_timeout 16s
+        }
+    }
+}

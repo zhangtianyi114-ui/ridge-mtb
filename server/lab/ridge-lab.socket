@@ -1,0 +1,12 @@
+[Unit]
+Description=RIDGE isolated preview HTTP socket
+
+[Socket]
+ListenStream=/run/ridge-lab.sock
+SocketUser=ridgelabauth
+SocketGroup=caddy
+SocketMode=0660
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

@@ -20,3 +20,9 @@ android/.kotlin/
 
 # Local, licensed vendor SDK
 android/app/libs/*.aar
+
+# Invite-only server bundle. Do not add credentials or standalone executables.
+server/ridge-lab
+server/invites
+server/install.sha
+server/lab/private/
