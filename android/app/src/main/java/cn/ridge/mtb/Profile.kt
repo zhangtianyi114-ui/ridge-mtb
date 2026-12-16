@@ -99,6 +99,12 @@ internal fun RiderSettings(){
     val db=n.store
     var city by rememberSaveable{mutableStateOf(false)}
     var mapAccess by remember{mutableStateOf(false)}
+    var revokeGps by remember{mutableStateOf(false)}
+    if(revokeGps)Confirm("撤回精确轨迹记录授权？","将暂停正在进行的 GPS 骑行。再次开始需重新同意。已保存的骑行不会删除，自动备份可在轨迹备份中单独关闭。","撤回",{revokeGps=false}){
+        if(n.tracker.current?.isDemo==false)n.tracker.pause()
+        db.set("gps-consent-v1",false)
+        revokeGps=false
+    }
     var appearance by rememberSaveable{mutableStateOf(false)}
     val contrast=db.flag("contrast")
     val monochrome=db.flag("silver-glass")
@@ -146,6 +152,11 @@ internal fun RiderSettings(){
                     RowItem(Ic.Map,"在线地图",if(db.mapAllowed())"已开启 · Mapbox" else "已关闭 · 仅显示轨迹和位置"){mapAccess=true}
                     RuleLine(Modifier.padding(horizontal=17.dp))
                 }
+                val granted=db.flag("gps-consent-v1")
+                RowItem(Ic.Lock,"精确轨迹记录",if(granted)"已同意 · 点此撤回" else "未授权 · 下次记录前单独确认"){
+                    if(granted)revokeGps=true else n.root(Tab.Start)
+                }
+                RuleLine(Modifier.padding(horizontal=17.dp))
                 RowItem(Ic.Download,"轨迹备份","自动同步、恢复报告和导出 GPX"){n.open("backup")}
             }
             Gap(16)

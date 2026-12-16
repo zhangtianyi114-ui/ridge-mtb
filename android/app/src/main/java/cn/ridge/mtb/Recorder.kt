@@ -117,12 +117,14 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
     val tracker=n.tracker
     val ctx=LocalContext.current
     var showSettings by rememberSaveable{mutableStateOf("")}
+    var consent by rememberSaveable{mutableStateOf(false)}
     val onStart by rememberUpdatedState(dismiss)
     val scope=rememberCoroutineScope()
     var checking by remember{mutableStateOf(false)}
     fun run(){
         when{
             n.top!=destination->return
+            !n.store.flag("gps-consent-v1")->consent=true
             !ctx.precise()->showSettings="permission"
             !ctx.gpsEnabled()->showSettings="location"
             tracker.current!=null->{
@@ -166,6 +168,7 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
     }
     fun begin(){
         if(n.top!=destination || !tracker.ready || tracker.busy || checking)return
+        if(!n.store.flag("gps-consent-v1")){consent=true;return}
         val permissions={
             when{
                 !ctx.precise()->ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
@@ -178,6 +181,15 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
             n.store.flag("notificationAsked") ||
             ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED))run()
         else permissions()
+    }
+    if(consent && n.top==destination){
+        AlertDialog(onDismissRequest={consent=false},containerColor=Near,
+            title={Label("允许记录精确骑行轨迹？",19,bold=true)},
+            text={TextBlock("为了计算里程、用时和分段成绩，骑行中会持续记录精确位置、时间和海拔，包括锁屏期间。轨迹可能暴露住址和行程。默认仅保存在本机，云备份需另行同意。可在设置撤回，在骑行报告中导出或删除。")},
+            dismissButton={TextButton(onClick={consent=false}){Label("暂不记录",15,Body)}},
+            confirmButton={TextButton(onClick={
+                consent=false;n.store.set("gps-consent-v1",true);begin()
+            }){Label("同意并继续",15,Accent,true)}})
     }
     return ::begin
 }

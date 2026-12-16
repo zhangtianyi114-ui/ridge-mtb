@@ -103,13 +103,12 @@ class Tracker(private val app:RidgeApp) {
         if(trail in trails.indices)startRide(trail,app.store.rideSetup())
     }
 
-    private val vault=SessionVault(app)
     // The notification's pause action uses its own PendingIntent. Keep this
     // component-only intent for both starting and stopping the GPS service.
     private val gpsService=Intent(app,TrackService::class.java)
     internal suspend fun beginGps(setup:RideSetup,active:()->Boolean,started:()->Unit) {
         val owner=RideSync.capture(app)
-        if(active() && !busy && ready && current==null) {
+        if(active() && app.store.flag("gps-consent-v1") && !busy && ready && current==null) {
             startRide(-1,setup,owner)
             if(current!=null)started()
         }
@@ -244,7 +243,7 @@ class Tracker(private val app:RidgeApp) {
     }
     fun resume(){
         val m=meter?:return
-        if(!paused || busy)return
+        if(!paused || busy || (current?.isDemo==false && !app.store.flag("gps-consent-v1")))return
         fault="";recovered=false;m.resume(SystemClock.elapsedRealtime())
         update(save=true)
         if(current?.isDemo==false)requestService()
