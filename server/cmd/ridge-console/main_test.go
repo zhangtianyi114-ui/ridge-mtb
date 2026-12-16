@@ -197,6 +197,25 @@ func TestConsoleStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var submissionID string
+	if err = admin.QueryRow(ctx, `INSERT INTO route_review.items(owner,client_id,fingerprint,name,city,category,difficulty,meters,points)
+	 SELECT id,gen_random_uuid(),phone_key,'公园绿道','测试','greenway',2,111,'[[30000000,120000000],[30001000,120000000]]'::jsonb FROM auth.accounts LIMIT 1 RETURNING id::text`).Scan(&submissionID); err != nil {
+		t.Fatal(err)
+	}
+	var reviews struct {
+		Items []struct{ ID, Name, Stage string }
+	}
+	call("GET", reviewsPath+"?offset=0", nil, 200, &reviews)
+	if len(reviews.Items) != 1 || reviews.Items[0].ID != submissionID || reviews.Items[0].Stage != "pending" {
+		t.Fatal("review queue")
+	}
+	decision := map[string]any{"id": submissionID, "action": "publish", "confirmed": false}
+	call("POST", reviewsPath, decision, 400, nil)
+	decision["confirmed"] = true
+	call("POST", reviewsPath, decision, 200, nil)
+	call("POST", reviewsPath, decision, 409, nil)
+	decision["action"] = "withdraw"
+	call("POST", reviewsPath, decision, 200, nil)
 	var stats struct {
 		Registered, NewToday, DAU, WAU, MAU, InstallsToday, Installs30, Teams, Posts, Comments, Pending int
 		Days                                                                                            []struct{ Active int }
