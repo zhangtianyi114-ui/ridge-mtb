@@ -16,9 +16,15 @@ internal fun Ride.canBackUp() = !isDemo && id in 1 until BACKUP_TIME_END &&
     distance in 0.0..10_000_000.0 && fixes in 2..BACKUP_MAX_FIXES
 
 internal class BackupEntry(val id: String, val startMs: Long, val distanceMm: Long,
-                           val samples: Int, val sha256: String) {
+                           val samples: Int, val sha256: String,
+                           val recordId:String?=null,val reportHash:String?=null,val reportBytes:Int=0) {
     init {
         require(id.matches(Regex("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")))
+        require((recordId==null)==(reportHash==null))
+        if(recordId!=null){
+            require(java.util.UUID.fromString(recordId).version()==4 && reportHash!!.matches(Regex("[a-f0-9]{64}")))
+            require(reportBytes in 1..262144)
+        }
         require(startMs in 1 until BACKUP_TIME_END && distanceMm in 0..10_000_000_000L)
         require(samples in 2..BACKUP_MAX_FIXES && sha256.matches(Regex("[a-f0-9]{64}")))
     }

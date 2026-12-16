@@ -18,6 +18,7 @@ import java.time.Instant
 
 class RidgeApp:Application() {
     val store by lazy {Store(this)}
+    val journal by lazy {Journal(this)}
     val tracker by lazy {Tracker(this)}
 }
 
@@ -31,7 +32,8 @@ internal fun LoginSession?.canOwnRide(now:Instant)=
     this!=null && !pendingLogout && account.expiresAt>now
 
 class Tracker(private val app:RidgeApp) {
-    val db=Journal(app)
+    val db=app.journal
+    private var captureOwner:CaptureOwner?=null
     private val disk=Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var meter:Meter?=null
@@ -73,7 +75,12 @@ class Tracker(private val app:RidgeApp) {
                     Triple(pending,db.saved(),pending?.let{db.points(it.id)}?:emptyList())
                 }
                 history.addAll(saved)
+                scope.launch(disk) {
+                    val links=db.links()
+                    links.values.filter{it.state==SyncState.WAITING}.forEach{RideSync.schedule(app,it)}
+                }
                 if(old!=null){
+                    captureOwner=withContext(disk){db.links()[old.id]?.let{link->link.owner?.let{CaptureOwner(it,link.generation)}}}
                     val restored=withContext(Dispatchers.Default) {
                         LapCounter(old,rideSeries(old,points).toMutableList(),old.comparisonRuns(saved)).apply { restore(old) }
                     }
@@ -101,15 +108,17 @@ class Tracker(private val app:RidgeApp) {
     // component-only intent for both starting and stopping the GPS service.
     private val gpsService=Intent(app,TrackService::class.java)
     internal suspend fun beginGps(setup:RideSetup,active:()->Boolean,started:()->Unit) {
+        val owner=RideSync.capture(app)
         if(active() && !busy && ready && current==null) {
-            startRide(-1,setup)
+            startRide(-1,setup,owner)
             if(current!=null)started()
         }
     }
 
-    private fun startRide(trail:Int, setup:RideSetup) {
+    private fun startRide(trail:Int, setup:RideSetup,owner:CaptureOwner?=null) {
         if(busy || !ready || current!=null)return
         val now=SystemClock.elapsedRealtime()
+        captureOwner=owner
         val start=Ride(System.currentTimeMillis().coerceAtLeast((history.firstOrNull()?.id?:0L)+1),trail,setup=setup)
         counter=LapCounter(start,previous=start.comparisonRuns(history))
         meter=Meter(start,now);current=start;paused=false;fault="";position=null;trace.clear()
@@ -143,7 +152,7 @@ class Tracker(private val app:RidgeApp) {
     }
     private fun persist(snapshot:Ride,fix:Fix?){
         scope.launch {
-            runCatching{withContext(disk){db.commit(snapshot,fix)}}.onFailure{
+            runCatching{withContext(disk){db.commit(snapshot,fix,owner=captureOwner?.id,generation=captureOwner?.generation)}}.onFailure{
                 if(current?.id==snapshot.id && !paused)fail("记录已暂停，请检查手机剩余空间。")
             }
         }
@@ -252,7 +261,14 @@ class Tracker(private val app:RidgeApp) {
         busy=true
         scope.launch{
             val result=runCatching{withContext(disk) {
-                if(save)db.commit(r,finished=true) else db.remove(r.id)
+                if(save) {
+                    val owner=captureOwner
+                    val consent=owner?.generation?.takeIf{it==RideSync.generation(app,owner.id)}
+                    db.commit(r,finished=true,owner=owner?.id,generation=consent)
+                    // A scheduling failure must not turn an already committed ride into a failed save.
+                    runCatching { db.links()[r.id]?.let{RideSync.schedule(app,it)} }.onFailure { db.setSync(r.id,SyncState.FAILED) }
+                    refreshLinks()
+                } else db.remove(r.id)
             }}
             if(result.isSuccess){
                 if(save)history.add(0,r) else if(r.photo.isNotBlank())app.store.file(r.photo).delete()
@@ -262,6 +278,12 @@ class Tracker(private val app:RidgeApp) {
             busy=false
             if(result.isSuccess)callback(r)
         }
+    }
+    suspend fun reloadHistory(){
+        val rows=withContext(disk){db.saved()}
+        history.clear()
+        history.addAll(rows)
+        refreshLinks()
     }
     fun delete(r:Ride,done:()->Unit){
         if(busy)return

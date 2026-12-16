@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -33,6 +34,13 @@ internal fun RideBackupPage() {
     var preview by remember { mutableStateOf<Pair<BackupEntry, List<Fix>>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var loggedOut by remember { mutableStateOf(false) }
+    var enable by remember { mutableStateOf(false) }
+    var recover by remember { mutableStateOf<List<BackupEntry>?>(null) }
+    var automatic by remember { mutableStateOf(false) }
+    val revision by syncRevision.collectAsState()
+    val links by produceState<Map<Long,RideLink>>(emptyMap(),revision,nav.tracker.history.size) {
+        value=withContext(Dispatchers.IO){nav.tracker.db.links()}
+    }
     var problem by remember { mutableStateOf("") }
     fun begin(block: suspend () -> Unit) {
         if (busy) return
@@ -51,8 +59,9 @@ internal fun RideBackupPage() {
                         ""
                     }
                     503 -> if ((e as? BackupFailure)?.featurePaused == true) "暂时无法上传新轨迹，已有备份仍可查看。" else "暂时无法同步，请稍后再试。"
+                    403 -> "这条记录属于其他账号，请切换回原账号。"
                     404 -> "没有找到这份备份，请刷新列表。"
-                    409 -> "备份空间不足，请先删除不再需要的备份。"
+                    409 -> "空间不足或同一记录的内容冲突。请刷新后核对备份，原记录仍保留。"
                     413 -> "轨迹过大，请在骑行报告里直接导出 GPX。"
                     422 -> "本机记录已变更，请重新打开骑行历史。"
                     429 -> "操作频繁，请稍后重试。"
@@ -65,6 +74,8 @@ internal fun RideBackupPage() {
     }
     fun refresh() = begin {
         val (owner, items) = api.list()
+        withContext(Dispatchers.IO){nav.tracker.db.reconcile(owner.id,items)}
+        automatic=RideSync.generation(ctx,owner.id.toString())!=null
         account = owner
         rows = items
         loggedOut = false
@@ -101,7 +112,7 @@ internal fun RideBackupPage() {
                 Gap(14)
                 Label("换手机也能找回轨迹", 20, bold = true)
                 Gap(12)
-                TextBlock("登录同一账号即可查看备份、保存 GPX 或删除备份。只有选中一条骑行并确认后才会上传。")
+                TextBlock("登录同一账号即可查看备份、保存 GPX 或删除备份。自动备份默认关闭，可在登录后单独开启。")
                 Gap(20)
                 AccountEntry { loggedOut = false; refresh() }
             }
@@ -120,11 +131,17 @@ internal fun RideBackupPage() {
                             .onFailure { ctx.hint("无法打开文件选择器") }
                     }
                 }
+                if(view.first.reportHash!=null)item {
+                    Action("恢复到骑行历史",Modifier.fillMaxWidth(),Ic.Save,enabled=!busy){recover=listOf(view.first)}
+                } else item {TextBlock("旧版仅保存了轨迹，可导出 GPX。原始分趟和用时不可恢复。",Muted,14)}
                 item { RowItem(Ic.Trash, "删除这份备份", color = Alert) { if (!busy) removing = view.first } }
             }
         } else if (owner != null) {
-            val available = nav.tracker.history.filter { it.canBackUp() }
-            val used = rows.sumOf { backupSize(it.samples) }
+            val available = nav.tracker.history.filter { r ->
+                val link=links[r.id]
+                r.canBackUp() && link!=null && (link.owner==null || link.owner==owner.id.toString())
+            }
+            val used = rows.sumOf { backupSize(it.samples)+it.reportBytes }
             LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
@@ -136,11 +153,25 @@ internal fun RideBackupPage() {
                         TextBlock("仅自己可见。点开备份可预览轨迹、保存 GPX 或删除。删除本机记录不会删除备份。", Body, 13)
                     }
                 }
+                item {
+                    RowItem(Ic.Save,if(automatic)"关闭自动备份" else "开启自动备份",
+                        if(automatic)"仅同步此账号新记录的骑行。关闭后取消等待中的任务。" else "默认关闭 · 游客、导入和旧记录需手动选择"){
+                        if(!busy) {
+                            if(automatic)begin{
+                                withContext(Dispatchers.IO){accountLock.withLock { RideSync.stop(ctx) }}
+                                automatic=false
+                            } else if(canUpload) enable=true
+                        }
+                    }
+                    val reports=rows.filter{it.reportHash!=null}
+                    if(reports.isNotEmpty())Action("恢复全部报告（${reports.size}）",Modifier.fillMaxWidth(),Ic.Download,
+                        enabled=!busy){recover=reports}
+                }
                 if (!canUpload) item { TextBlock("暂时无法上传新轨迹，已有备份仍可查看、导出或删除。", Sunny, 14) }
                 if (rows.isEmpty()) item { TextBlock(if (canUpload) "还没有备份。可以从下方选择一条已保存的骑行。" else "还没有备份。", Muted, 14) }
                 items(rows, key = { it.id }) { entry ->
                     Box(Modifier.fillMaxWidth().panel(18)) {
-                        RowItem(Ic.Trail, entry.date(), entry.summary()) {
+                        RowItem(Ic.Trail, entry.date(), entry.summary()+if(entry.reportHash==null)" · 旧版轨迹" else " · 完整报告") {
                             if (!busy) begin { preview = entry to api.download(owner.id, entry) }
                         }
                     }
@@ -149,12 +180,12 @@ internal fun RideBackupPage() {
                     Gap(6)
                     Label("选择本机骑行", 19, bold = true)
                     Gap(6)
-                    TextBlock("仅显示已保存且含 2 到 50,000 个定位点的 GPS 骑行。每次只备份一条，不会自动上传。", Muted, 13)
+                    TextBlock("仅显示已保存且含 2 到 50,000 个定位点的 GPS 骑行。可手动备份或重试失败的记录。", Muted, 13)
                 }
                 if (canUpload && available.isEmpty()) item { TextBlock("本机还没有可备份的轨迹。", Muted, 14) }
                 if (canUpload) items(available, key = { it.id }) { ride ->
                     Box(Modifier.fillMaxWidth().panel(18)) {
-                        RowItem(Ic.Save, ride.name() + "  ·  " + ride.kmText + " km", ride.fullDate()) {
+                        RowItem(Ic.Save, ride.name() + "  ·  " + ride.kmText + " km", ride.fullDate()+" · "+(links[ride.id]?.state?.label?:"仅本机")) {
                             if (!busy) saving = ride
                         }
                     }
@@ -164,10 +195,37 @@ internal fun RideBackupPage() {
     }
     val owner = account
     if (owner != null) {
+        if(enable)Confirm("自动备份今后的骑行？",
+            "开启后，新保存的 GPS 骑行会在联网时自动上传到${serviceRegion}。内容包含精确位置、时间、海拔、车型与分趟成绩，仅当前账号可用。照片和草稿不上传。可随时关闭，云端数据可单独删除。",
+            "同意并开启",{enable=false}){
+            enable=false
+            begin { RideSync.allow(ctx,owner.id);automatic=true }
+        }
+        recover?.let { selected ->
+            Confirm("恢复 ${selected.size} 份骑行报告？","报告将保存在这台设备，退出账号后仍可查看。跳过已有记录，遇到冲突不覆盖。","恢复",{recover=null}){
+                recover=null
+                begin {
+                    var added=0
+                    var failed=0
+                    try {
+                        for(item in selected){
+                            try{if(api.restore(owner.id,item,nav.tracker.db)) added++}
+                            catch(e:CancellationException){throw e}
+                            catch(e:Exception){
+                                if(e is BackupFailure && e.status==401)throw e
+                                failed++
+                            }
+                        }
+                    } finally { nav.tracker.reloadHistory() }
+                    ctx.hint("新增 $added 条，已存在 ${selected.size-added-failed} 条，失败 $failed 条")
+                    if(failed>0)problem="部分报告未能恢复，请检查网络或同一时间的本机记录后重试。"
+                }
+            }
+        }
         LaunchedEffect(canUpload) { if (!canUpload) saving = null }
         if (canUpload) saving?.let { ride ->
             Confirm("备份这条轨迹？",
-                "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔和里程将上传并存储在${serviceRegion}，仅尾号 ${owner.lastFour} 的账号可查看和删除。照片、车辆信息与分趟成绩不会上传。",
+                "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔、里程、车型与分趟成绩将上传并存储在${serviceRegion}，仅尾号 ${owner.lastFour} 的账号可查看和删除。照片与草稿不会上传。",
                 "确认备份", { saving = null }) {
                 saving = null
                 begin {
@@ -184,6 +242,7 @@ internal fun RideBackupPage() {
                 begin {
                     api.deleteConfirmed(owner.id, item)
                     rows = rows.filterNot { it.id == item.id }
+                    withContext(Dispatchers.IO){nav.tracker.db.reconcile(owner.id,rows)}
                     preview = null
                     ctx.hint("已删除备份")
                 }

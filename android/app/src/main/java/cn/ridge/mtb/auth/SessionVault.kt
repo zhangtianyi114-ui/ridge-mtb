@@ -58,6 +58,7 @@ internal class SessionVault(private val context: Context) : AccountVault {
     }
 
     override fun write(session: LoginSession) {
+        if (session.pendingLogout || read()?.account?.id != session.account.id) RideSync.stop(context)
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use {
             it.writeUTF(session.account.id.toString())
@@ -82,5 +83,5 @@ internal class SessionVault(private val context: Context) : AccountVault {
         }
     }
 
-    override fun clear() { file.delete() }
+    override fun clear() { file.delete(); RideSync.stop(context) }
 }

@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 internal class BackupFailure(val status: Int, val featurePaused: Boolean = false) : IOException()
 
-internal class RideBackupApi(context: Context) {
+internal class RideBackupApi(private val context: Context) {
     private val vault = SessionVault(context.applicationContext)
 
     private suspend fun session(owner: UUID?): LoginSession = accountLock.withLock {
@@ -25,7 +25,7 @@ internal class RideBackupApi(context: Context) {
         val bytes = body.toString().toByteArray()
         val session = session(owner)
         currentCoroutineContext().ensureActive()
-        val conn = URL("$serviceOrigin/v1/rides/backup").openConnection() as HttpsURLConnection
+        val conn = URL("$serviceOrigin/v2/rides/backup").openConnection() as HttpsURLConnection
         try {
             conn.requestMethod = "POST"
             conn.useCaches = false
@@ -74,7 +74,8 @@ internal class RideBackupApi(context: Context) {
     }
 
     private fun info(row: JSONObject) = BackupEntry(row.getString("id"), row.getLong("startMs"),
-        row.getLong("distanceMm"), row.getInt("samples"), row.getString("sha256"))
+        row.getLong("distanceMm"), row.getInt("samples"), row.getString("sha256"),
+        row.optString("recordId").takeIf{it.isNotEmpty()},row.optString("reportSha256").takeIf{it.isNotEmpty()},row.optInt("reportBytes"))
 
     suspend fun checkAccount(owner: UUID) = withContext(Dispatchers.IO) { session(owner); Unit }
 
@@ -85,15 +86,22 @@ internal class RideBackupApi(context: Context) {
         owner to List(rows.length()) { info(rows.getJSONObject(it)) }
     }
 
-    suspend fun uploadConfirmed(owner: UUID, db: Journal, ride: Ride): BackupEntry = withContext(Dispatchers.IO) {
+    suspend fun uploadConfirmed(owner: UUID, db: Journal, ride: Ride, automatic:Boolean=false): BackupEntry = withContext(Dispatchers.IO) {
         session(owner)
         // Recheck the journal after confirmation; never back up the in-memory ride.
         if (!ride.canBackUp() || db.saved().none { it == ride }) throw BackupFailure(422)
+        val link=db.links()[ride.id] ?: throw BackupFailure(422)
+        if(link.owner!=null && link.owner!=owner.toString())throw BackupFailure(403)
+        val report=ride.cloudReport()
         val packet = encodeBackup(ride, db.points(ride.id))
         val checksum = backupSHA256(packet)
+        if(automatic && !link.canSend(RideSync.capture(context)))throw BackupFailure(403)
         val row = info(send(owner, JSONObject().put("action", "put").put("confirmed", true)
-            .put("packet", Base64.getEncoder().encodeToString(packet)).put("sha256", checksum)))
+            .put("recordId",link.key).put("report",Base64.getEncoder().encodeToString(report))
+            .put("reportSha256",backupSHA256(report)).put("packet", Base64.getEncoder().encodeToString(packet)).put("sha256", checksum)))
         if (row.sha256 != checksum || row.startMs != ride.id || row.samples != ride.fixes) throw BackupFailure(502)
+        if(row.reportHash!=backupSHA256(report))throw BackupFailure(502)
+        db.markSynced(ride.id,owner,row)
         row
     }
 
@@ -101,6 +109,20 @@ internal class RideBackupApi(context: Context) {
         val raw = send(owner, JSONObject().put("action", "get").put("id", item.id))
         if (raw.getString("id") != item.id || raw.getString("sha256") != item.sha256) throw BackupFailure(502)
         decodeBackup(item, Base64.getDecoder().decode(raw.getString("packet")))
+    }
+
+    suspend fun restore(owner:UUID,item:BackupEntry,db:Journal):Boolean=withContext(Dispatchers.IO){
+        require(item.reportHash!=null)
+        val raw=send(owner,JSONObject().put("action","get").put("id",item.id))
+        require(raw.getString("id")==item.id && raw.getString("recordId")==item.recordId &&
+            raw.getString("sha256")==item.sha256 && raw.getString("reportSha256")==item.reportHash)
+        val points=decodeBackup(item,Base64.getDecoder().decode(raw.getString("packet")))
+        val ride=restoreReport(item,Base64.getDecoder().decode(raw.getString("report")))
+        accountLock.withLock{
+            val login=vault.read()
+            if(!login.canOwnRide(Instant.now()) || login?.account?.id!=owner)throw BackupFailure(401)
+            db.saveExternal(ride,points,"cloud",owner,item)
+        }
     }
 
     suspend fun deleteConfirmed(owner: UUID, item: BackupEntry) = withContext(Dispatchers.IO) {

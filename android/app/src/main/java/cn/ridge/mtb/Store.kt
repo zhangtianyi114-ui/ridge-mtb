@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,2) {
+class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,3) {
     override fun onCreate(db:SQLiteDatabase){
         db.execSQL("""CREATE TABLE rides(id INTEGER PRIMARY KEY, trail INTEGER, duration INTEGER,
             distance REAL, climb REAL, top REAL, photo TEXT, fixes INTEGER, saved INTEGER DEFAULT 0, stats TEXT)""")
@@ -23,8 +23,10 @@ class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,2) {
             lon REAL, altitude REAL, accuracy REAL, wall INTEGER, mono INTEGER, split INTEGER,
             active INTEGER, speed REAL, descent REAL)""")
         db.execSQL("CREATE INDEX ride_order ON fixes(ride,seq)")
+        createSyncTables(db)
     }
     override fun onUpgrade(db:SQLiteDatabase,oldVersion:Int,newVersion:Int){
+        if(oldVersion<3) createSyncTables(db)
         if(oldVersion<2) {
             // Preserve every ride, including an unfinished one. New values stay
             // NULL on historical samples, for which only an estimate is possible.
@@ -42,7 +44,7 @@ class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,2) {
     fun saved()=readableDatabase.rawQuery(
         "SELECT * FROM rides WHERE saved=1 ORDER BY id DESC",null
     ).use{c -> buildList { while(c.moveToNext()) add(c.ride()) }}
-    fun commit(r:Ride,fix:Fix?=null,finished:Boolean=false) {
+    fun commit(r:Ride,fix:Fix?=null,finished:Boolean=false,owner:String?=null,generation:String?=null) {
         val db=writableDatabase
         db.beginTransaction()
         try{
@@ -53,6 +55,12 @@ class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,2) {
                 put("photo",r.photo);put("fixes",r.fixes);put("saved",if(finished)1 else 0)
             }
             db.insertWithOnConflict("rides",null,entry,SQLiteDatabase.CONFLICT_REPLACE).also { check(it!=-1L) }
+            db.execSQL("""INSERT OR IGNORE INTO ride_link(ride,record_key,source,owner,generation)
+                VALUES(?,?,?,?,?)""",arrayOf(r.id,UUID.randomUUID().toString(),if(r.isDemo)"demo" else "gps",owner,generation))
+            if(finished && r.canBackUp() && owner!=null && generation!=null){
+                db.execSQL("UPDATE ride_link SET state='WAITING' WHERE ride=? AND owner=? AND generation=? AND source='gps'",
+                    arrayOf(r.id,owner,generation))
+            }
             fix?.let{p->
                 db.insertOrThrow("fixes",null,ContentValues().apply {
                     put("ride",r.id);put("lat",p.lat);put("lon",p.lon)
@@ -71,6 +79,7 @@ class Journal(context:Context):SQLiteOpenHelper(context,"tracks.db",null,2) {
         writableDatabase.apply {
             beginTransaction()
             try{
+                delete("ride_link","ride=?",arrayOf("$id"))
                 delete("fixes","ride=?",arrayOf("$id"))
                 delete("rides","id=?",arrayOf("$id"))
                 setTransactionSuccessful()

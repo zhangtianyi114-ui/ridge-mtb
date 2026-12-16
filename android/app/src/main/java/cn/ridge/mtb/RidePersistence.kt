@@ -58,3 +58,25 @@ internal fun Ride.withStats(encoded:String?):Ride {
             openAuto=o.optJSONArray("autoStart")?.origin())
     }.getOrDefault(legacy)
 }
+
+// The cloud extension has an explicit allow-list. Never serialize the full Ride, photo, or local route key.
+internal fun Ride.cloudReport():ByteArray {
+    val stats=JSONObject(encodeStats())
+    val allowed=JSONObject()
+    for(key in listOf("mode","bike","auto","down","moving","elapsed","metrics","elevation","distance","laps"))
+        allowed.put(key,stats.get(key))
+    return JSONObject().put("duration",durationMs).put("ascent",ascent).put("top",topKph)
+        .put("stats",allowed).toString().toByteArray().also {require(it.size<=262144)}
+}
+internal fun restoreReport(entry:BackupEntry,raw:ByteArray):Ride {
+    require(entry.reportBytes==raw.size && backupSHA256(raw)==entry.reportHash)
+    val report=JSONObject(raw.decodeToString())
+    val stats=report.getJSONObject("stats")
+    val result=Ride(entry.startMs,durationMs=report.getLong("duration"),distance=entry.distanceMm/1000.0,
+        ascent=report.getDouble("ascent"),topKph=report.getDouble("top"),fixes=entry.samples)
+        .withStats(stats.toString())
+    require(result.durationMs>=0 && result.movingMs in 0..result.durationMs && result.elapsedMs>=result.durationMs)
+    require(result.laps.size==stats.getJSONArray("laps").length() && result.setup.bike==stats.getString("bike"))
+    require(result.setup.mode.name==stats.getString("mode") && result.setup.guideRoute==null && result.canBackUp())
+    return result
+}

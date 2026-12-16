@@ -32,7 +32,7 @@ fun Ride.name()=when {
 }
 fun Ride.fullDate()=Instant.ofEpochMilli(id).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm"))
 @Composable
-fun RideRow(ride:Ride){
+internal fun RideRow(ride:Ride,link:RideLink?=null){
     val nav=LocalNav.current
     Row(Modifier.fillMaxWidth().touch{nav.report(ride.id)}.padding(horizontal=19.dp,vertical=13.dp),verticalAlignment=V){
         Box(Modifier.size(69.dp,62.dp).panel(15,Soft),contentAlignment=Alignment.Center){
@@ -47,10 +47,15 @@ fun RideRow(ride:Ride){
         }
         Gap(13)
         Column(Modifier.weight(1f)){
-            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else "GPS"}",15,Paper,true)
+            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else when(link?.source){"gpx"->"GPX";"fit"->"FIT";"cloud"->"已恢复";else->"GPS"}}",15,Paper,true)
             Gap(4)
             Label("${ride.kmText} km    ${hms(ride.seconds)}    ↑ ${ride.upText} m",13,Body)
             Gap(3);Label(ride.fullDate(),12,Muted)
+            if(!ride.isDemo){
+                val state=link?.state?:SyncState.LOCAL
+                Label(state.label,13,if(state==SyncState.FAILED)Sunny else if(state==SyncState.SYNCED)Accent else Body,
+                    mod=Modifier.touch{nav.open("backup")}.heightIn(min=44.dp).padding(top=10.dp))
+            }
         }
         Glyph(Ic.Arrow,17,Muted)
     }
@@ -59,6 +64,10 @@ fun RideRow(ride:Ride){
 @Composable
 fun History(){
     val n=LocalNav.current
+    val revision by syncRevision.collectAsState()
+    val links by produceState<Map<Long,RideLink>>(emptyMap(),revision,n.tracker.history.size) {
+        value=withContext(Dispatchers.IO){n.tracker.db.links()}
+    }
     var filter by rememberSaveable{mutableIntStateOf(0)}
     Column {
         Bar("骑行历史",n::back){
@@ -75,7 +84,7 @@ fun History(){
                         n.root(Tab.Start)
                     }
                 }
-                items(rides,key={it.id}){r->RideRow(r);RuleLine(Modifier.padding(horizontal=19.dp))}
+                items(rides,key={it.id}){r->RideRow(r,links[r.id]);RuleLine(Modifier.padding(horizontal=19.dp))}
             }
         }
     }
@@ -154,6 +163,7 @@ fun RideReport(id:Long){
             }
             Gap(14)
             OverviewNumbers(ride)
+            if(ride.canBackUp())SetupRow(Ic.Save,"骑行备份","同步与恢复"){n.open("backup")}
             if(ride.laps.isNotEmpty()){
                 Gap(11)
                 SetupRow(Ic.Flag,"分趟成绩","${ride.laps.size} 趟"){switch(1)}
