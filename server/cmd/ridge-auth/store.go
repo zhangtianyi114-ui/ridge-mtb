@@ -131,16 +131,19 @@ func (s store) login(ctx context.Context, phone string) (session, error) {
 	if err != nil {
 		return session{}, err
 	}
-	phoneKey := s.key("phone/v1/+86" + number)
+	return s.issueSession(ctx, s.key("phone/v1/+86"+number), number[7:])
+}
+
+func (s store) issueSession(ctx context.Context, phoneKey []byte, suffix string) (session, error) {
 	out := session{Token: opaque()}
 	// Do not store the full phone number, plaintext session or provider tokens.
-	err = s.db.QueryRow(ctx, `WITH rider AS (
+	err := s.db.QueryRow(ctx, `WITH rider AS (
  INSERT INTO auth.accounts(phone_key,last_four) VALUES ($1,$2)
  ON CONFLICT (phone_key) DO UPDATE SET last_login=now() RETURNING id,last_four
  ), logged_in AS (
  INSERT INTO auth.sessions(digest,account_id) SELECT $3,id FROM rider RETURNING account_id,expires_at
  ) SELECT rider.id::text,rider.last_four,logged_in.expires_at FROM rider
- JOIN logged_in ON logged_in.account_id=rider.id`, phoneKey, number[7:], digest(out.Token)).
+ JOIN logged_in ON logged_in.account_id=rider.id`, phoneKey, suffix, digest(out.Token)).
 		Scan(&out.Account.ID, &out.Account.LastFour, &out.Account.ExpiresAt)
 	if err != nil {
 		return session{}, err

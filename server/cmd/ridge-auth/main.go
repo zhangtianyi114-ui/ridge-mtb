@@ -131,8 +131,3 @@ func run() error {
 		return srv.Shutdown(shutdown)
 	}
 }
-func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
-}
