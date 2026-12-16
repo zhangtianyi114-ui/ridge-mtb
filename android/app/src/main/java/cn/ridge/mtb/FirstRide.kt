@@ -19,12 +19,13 @@ import androidx.compose.ui.unit.dp
 
 private data class StartOption(val title:String,val image:Int,val icon:Ic,
                                val tab:Tab?=null,val mode:RideMode?=null)
+internal val cityBikes = listOf("公路车","砾石车","城市通勤车","折叠车","电助力自行车")
 private val welcomeSteps=listOf(
     listOf(StartOption("找一条路线",R.drawable.start_coastal,Ic.Map,Tab.Routes),
         StartOption("记录骑行",R.drawable.flow,Ic.Rec,Tab.Start),
         StartOption("逛逛社区",R.drawable.group,Ic.Team,Tab.Feed)),
     RideMode.entries.map { StartOption(it.title,it.cover,it.symbol,mode=it) },
-    listOf(StartOption("硬尾山地车",R.drawable.start_hard,Ic.Trail),
+    cityBikes.map { StartOption(it,R.drawable.start_road,Ic.Nav) } + listOf(StartOption("硬尾山地车",R.drawable.start_hard,Ic.Trail),
         StartOption("全避震山地车",R.drawable.start_full,Ic.Trail),
         StartOption("电助力山地车",R.drawable.start_emtb,Ic.Trail),
         StartOption("其他车型",R.drawable.start_road,Ic.Trail),
@@ -38,9 +39,9 @@ internal fun FirstRide(){
     val setup=remember{store.rideSetup()}
     val reviewing=nav.tab==Tab.Me
     var step by rememberSaveable{mutableIntStateOf(if(reviewing)1 else 0)}
-    var goal by rememberSaveable{mutableIntStateOf(0)}
+    var goal by rememberSaveable{mutableIntStateOf(1)}
     var style by rememberSaveable{mutableIntStateOf(welcomeSteps[1].indexOfFirst{it.mode==setup.mode}.coerceAtLeast(0))}
-    var bike by rememberSaveable{mutableIntStateOf(welcomeSteps[2].indexOfFirst{it.title==setup.bike}.let{if(it<0)4 else it})}
+    var bike by rememberSaveable{mutableIntStateOf(welcomeSteps[2].indexOfFirst{it.title==setup.bike}.let{if(it<0)welcomeSteps[2].lastIndex else it})}
     val first=if(reviewing)1 else 0
     fun previous(){
         if(nav.top!="welcome")return
@@ -71,8 +72,8 @@ internal fun FirstRide(){
                 if(step>first || reviewing)RoundIcon(Ic.Back,"上一步",tint=Snow,bg=Night.copy(.42f),action=::previous)
                 else Label("RIDGE",31,Snow,true,family=Wordmark)
                 Spacer(Modifier.weight(1f))
-                if(!reviewing)Label("跳过",15,Snow,true,Modifier.panel(24,Night.copy(.54f)).touch{
-                    if(nav.top=="welcome"){store.set("intro-done",true);nav.back()}
+                if(!reviewing)Label("直接去骑行",15,Snow,true,Modifier.panel(24,Night.copy(.54f)).touch{
+                    if(nav.top=="welcome"){store.set("intro-done",true);nav.root(Tab.Start)}
                 }.padding(17.dp,12.dp))
             }
         }
@@ -99,7 +100,7 @@ internal fun FirstRide(){
                             .padding(horizontal=15.dp,vertical=10.dp),verticalAlignment=V){
                             Glyph(opt.icon,20,if(active)Accent else Muted)
                             Gap(13)
-                            Label(if(page==2 && i==4 && setup.bike!="山地车")"保留当前车型" else opt.title,16,
+                            Label(if(page==2 && i==welcomeSteps[2].lastIndex && setup.bike!="自行车")"保留当前车型" else opt.title,16,
                                 if(active)Accent else Paper,active,Modifier.weight(1f))
                             if(opt.mode!=null && !opt.title.startsWith(opt.mode.label))
                                 Label(opt.mode.label,13,Muted,mod=Modifier.padding(end=12.dp))
@@ -117,7 +118,7 @@ internal fun FirstRide(){
                 if(nav.top!="welcome")return@Action
                 if(step<2)step++ else{
                     store.set("ride-mode",welcomeSteps[1][style].mode!!.name)
-                    if(bike!=4)store.set("ride-bike",welcomeSteps[2][bike].title)
+                    if(bike!=welcomeSteps[2].lastIndex)store.set("ride-bike",welcomeSteps[2][bike].title)
                     store.set("intro-done",true)
                     if(reviewing)nav.back() else nav.root(welcomeSteps[0][goal].tab!!)
                 }

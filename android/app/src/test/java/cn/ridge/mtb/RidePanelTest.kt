@@ -98,14 +98,14 @@ class RidePanelTest {
         assertEquals(4,map.request)
     }
 
-    @Test fun gpsRequiresAnUnexpiredLocalAccountWithNoLogoutInProgress(){
+    @Test fun onlyAnActiveAccountCanOwnNewRides(){
         val now=Instant.parse("2026-12-15T00:00:00Z")
         val profile=Account(UUID.randomUUID(),"0001",now.plusSeconds(1))
         val token="a".repeat(43)
-        assertFalse(null.mayRecord(now))
-        assertTrue(LoginSession(profile,token).mayRecord(now))
-        assertFalse(LoginSession(profile,token,true).mayRecord(now))
-        assertFalse(LoginSession(profile,token).mayRecord(now.plusSeconds(1)))
-        assertFalse(LoginSession(profile,token).mayRecord(now.plusSeconds(2)))
+        assertFalse(null.canOwnRide(now))
+        assertTrue(LoginSession(profile,token).canOwnRide(now))
+        assertFalse(LoginSession(profile,token,true).canOwnRide(now))
+        assertFalse(LoginSession(profile,token).canOwnRide(now.plusSeconds(1)))
+        assertFalse(LoginSession(profile,token).canOwnRide(now.plusSeconds(2)))
     }
 }

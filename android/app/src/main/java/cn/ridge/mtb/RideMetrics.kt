@@ -4,6 +4,10 @@ import kotlin.math.*
 
 enum class RideMode(val label:String, val title:String, val detail:String, val downhill:Boolean=false) {
     FREE("日常","日常骑行","不限定路线或玩法，记录里程、用时和爬升。"),
+    ROAD("公路","公路骑行","关注均速、用时与爬升，方便和上次骑行比较。"),
+    LEISURE("休闲","休闲骑行","轻松走走停停，记录沿途风景和里程。"),
+    COMMUTE("通勤","城市通勤","记录每天往返的距离和用时，暂停时不跨段计程。"),
+    TOUR("长途","长途骑行","查看累计里程、用时与海拔，按需手动分段。"),
     XC("XC","XC 越野","适合越野爬坡和绕圈训练，可查看移动均速和累计爬升。"),
     TRAIL("Trail","林道骑行","记录起伏路段的坡度、海拔和下降量。"),
     ENDURO("Enduro","耐力速降","保留上坡转场，分别统计每趟下坡用时。",true),
@@ -16,7 +20,7 @@ enum class RideMode(val label:String, val title:String, val detail:String, val d
 }
 
 data class RideSetup(
-    val mode:RideMode=RideMode.FREE, val bike:String="山地车",
+    val mode:RideMode=RideMode.FREE, val bike:String="自行车",
     val auto:Boolean=mode.downhill, val guideRoute:Int?=null
 )
 

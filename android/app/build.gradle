@@ -35,8 +35,8 @@ android {
         applicationId 'cn.ridge.mtb'
         minSdk 26
         targetSdk 36
-        versionCode 17
-        versionName '0.8.0'
+        versionCode 18
+        versionName '0.9.0'
         buildConfigField 'String', 'DISTRIBUTION', '"preview"'
         buildConfigField "boolean", "MAPBOX_AVAILABLE", "false"
         // Free Open-Meteo is for this private, non-commercial preview only.
@@ -109,6 +109,9 @@ tasks.configureEach {
     if (name in ['packageRelease','packageReleaseBundle','signReleaseBundle','bundleRelease','assembleRelease']) dependsOn(checkStore)
 }
 dependencies {
+    implementation 'androidx.work:work-runtime:2.10.1'
+    implementation 'com.garmin:fit:21.223.0'
+    testImplementation 'org.json:json:20250107'
     implementation files('libs/fusionauth-1.2.16-online-release.aar')
     implementation "androidx.startup:startup-runtime:1.1.1"
     implementation "androidx.exifinterface:exifinterface:1.4.1"

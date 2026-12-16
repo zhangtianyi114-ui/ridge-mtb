@@ -15,13 +15,13 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import kotlinx.coroutines.CancellationException
+
 
 @Composable
 private fun RideModePicker(mode:RideMode,choose:(RideMode)->Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().panel(17).padding(4.dp)) {
-        // Keep six tap targets and the full Enduro label on narrow phones or large type.
-        val columns=if(maxWidth>=maxOf(314.dp,320.dp*LocalDensity.current.fontScale))6 else 3
+        // Keep comfortable tap targets and the full Enduro label on narrow phones or large type.
+        val columns=if(maxWidth>=maxOf(314.dp,320.dp*LocalDensity.current.fontScale))5 else 3
         Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             RideMode.entries.chunked(columns).forEach { group ->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -29,7 +29,7 @@ private fun RideModePicker(mode:RideMode,choose:(RideMode)->Unit) {
                         val active=m==mode
                         val bg by animateColorAsState(if(active)Moss else Color.Transparent,tween(180),label="Ride mode")
                         val tint by animateColorAsState(if(active)Accent else Body,tween(165),label="Ride mode tint")
-                        Column(Modifier.weight(if(columns==6 && m==RideMode.ENDURO)1.25f else 1f)
+                        Column(Modifier.weight(if(columns==5 && m==RideMode.ENDURO)1.25f else 1f)
                             .panel(13,bg).selectable(active,interactionSource=null,indication=PressMotion,role=Role.RadioButton){if(!active)choose(m)}
                             .padding(vertical=8.dp),horizontalAlignment=H){
                             Glyph(m.symbol,22,tint)
@@ -55,11 +55,9 @@ internal fun RideSetupPanel(choice:Int,choose:()->Unit,begin:()->Unit) {
     var menu by rememberSaveable{ mutableStateOf("") }
     var bike by rememberSaveable{ mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    var epoch by remember { mutableIntStateOf(0) }
     val active=n.top==Tab.Start.name
     LifecycleResumeEffect(active) {
         if(active){
-            epoch++
             status=when {
                 !ctx.gpsEnabled()->"手机定位已关闭"
                 !ctx.precise()->"记录轨迹需要精确位置"
@@ -67,12 +65,6 @@ internal fun RideSetupPanel(choice:Int,choose:()->Unit,begin:()->Unit) {
             }
         }
         onPauseOrDispose {}
-    }
-    // The label is advisory. A start still checks again after system permissions.
-    val signedIn by produceState<Boolean?>(null,active,epoch){
-        if(active)value=try{n.tracker.withRideAccess{}}
-        catch(c:CancellationException){throw c}
-        catch(_:Exception){null}
     }
     Column(Modifier.padding(horizontal=16.dp)) {
         Box(Modifier.fillMaxWidth().height(152.dp).panel(20)) {
@@ -95,7 +87,7 @@ internal fun RideSetupPanel(choice:Int,choose:()->Unit,begin:()->Unit) {
         Box(Modifier.fillMaxWidth().animateContentSize(tween(170,easing=RidgeEase))){
             TextBlock(mode.detail,Body,13,Modifier.padding(horizontal=4.dp,vertical=10.dp))
         }
-        Action(if(signedIn==false)"登录后开始记录" else "开始记录",Modifier.fillMaxWidth(),Ic.Rec,
+        Action("开始记录",Modifier.fillMaxWidth(),Ic.Rec,
             enabled=n.tracker.ready && !n.tracker.busy,height=56,textSize=17,action=begin)
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=4.dp),verticalAlignment=V){
             Label(status.ifEmpty{"锁屏后继续记录"},12,if(status.isEmpty())Muted else Body,mod=Modifier.weight(1f),lines=2)
@@ -136,7 +128,7 @@ internal fun RideSetupPanel(choice:Int,choose:()->Unit,begin:()->Unit) {
         }
     }
     if(menu=="bike")Sheet("选择车辆",{menu=""}){
-        (listOf("山地车","XC 硬尾","XC 全避震","Trail 29″","Enduro 29″","DH 速降车","FR 自由骑车")+setup.bike).distinct().forEach {
+        (cityBikes+listOf("山地车","XC 硬尾","XC 全避震","Trail 29″","Enduro 29″","DH 速降车","FR 自由骑车")+setup.bike).distinct().forEach {
             RowItem(if(it==setup.bike)Ic.Check else Ic.Badge,it,color=if(it==setup.bike)Accent else Paper){
                 db.set("ride-bike",it);menu=""
             }

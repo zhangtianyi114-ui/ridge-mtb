@@ -50,7 +50,7 @@ internal enum class Readout(val title:String,val unit:String,val icon:Ic){
 
 internal fun readoutOrder(mode:RideMode,stored:String):List<Readout> {
     val defaults=when(mode){
-        RideMode.FREE->"LENGTH,DURATION,AVERAGE,UP"
+        RideMode.FREE,RideMode.LEISURE,RideMode.COMMUTE,RideMode.TOUR,RideMode.ROAD->"LENGTH,DURATION,AVERAGE,UP"
         RideMode.XC->"AVERAGE,SLOPE,UP,DURATION"
         RideMode.TRAIL->"ALT,SLOPE,TOTAL_DROP,UP"
         else->"DROP,ALT,MAX,TOTAL_DROP"

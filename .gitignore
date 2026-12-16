@@ -17,3 +17,6 @@ android/.kotlin/
 **/__pycache__/
 *.pyc
 .DS_Store
+
+# Local, licensed vendor SDK
+android/app/libs/*.aar

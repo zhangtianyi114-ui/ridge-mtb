@@ -119,20 +119,7 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
     var showSettings by rememberSaveable{mutableStateOf("")}
     val onStart by rememberUpdatedState(dismiss)
     val scope=rememberCoroutineScope()
-    var login by rememberSaveable{mutableStateOf(false)}
     var checking by remember{mutableStateOf(false)}
-    // Never start a ride from a stale callback on a previous tab.
-    fun verify(task:suspend ()->Boolean){
-        if(checking)return
-        checking=true
-        scope.launch{
-            try {
-                if(!task() && n.top==destination)login=true
-            }catch(cancel:CancellationException){throw cancel}
-            catch(_:Exception){ctx.hint("无法确认登录状态，请稍后重试")}
-            finally{checking=false}
-        }
-    }
     fun run(){
         when{
             n.top!=destination->return
@@ -142,10 +129,14 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
                 if(tracker.paused)tracker.resume()
                 onStart();n.ride()
             }
-            else->verify {
-                tracker.beginGps(n.store.rideSetup().copy(guideRoute=routeId),{n.top==destination}){
-                    onStart();n.ride()
-                }
+            else->scope.launch {
+                if(checking)return@launch
+                checking=true
+                try {
+                    tracker.beginGps(n.store.rideSetup().copy(guideRoute=routeId),{n.top==destination}){
+                        onStart();n.ride()
+                    }
+                } finally { checking=false }
             }
         }
     }
@@ -186,9 +177,8 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
         else if(ctx.precise() && ctx.gpsEnabled() && (Build.VERSION.SDK_INT<33 ||
             n.store.flag("notificationAsked") ||
             ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED))run()
-        else verify { tracker.withRideAccess { if(n.top==destination)permissions() } }
+        else permissions()
     }
-    if(login && n.top==destination)RideLogin({login=false}){login=false;begin()}
     return ::begin
 }
 

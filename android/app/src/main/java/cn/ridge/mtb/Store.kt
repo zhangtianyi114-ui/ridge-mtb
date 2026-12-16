@@ -117,7 +117,7 @@ class Store(val ctx:Context) {
     fun str(k:String,default:String="")=entries[k]?:default
     fun rideSetup():RideSetup {
         val mode=RideMode.parse(str("ride-mode"))
-        return RideSetup(mode,str("ride-bike","山地车"),flag("auto-${mode.name}",mode.downhill))
+        return RideSetup(mode,str("ride-bike","自行车"),flag("auto-${mode.name}",mode.downhill))
     }
     val name get()=str("name","山野骑手")
     val city get()=str("city","杭州")

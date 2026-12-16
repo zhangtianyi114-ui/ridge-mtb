@@ -29,6 +29,14 @@ class RideModeTest {
         assertEquals(RideMode.entries.size,RideMode.entries.map{it.symbol}.distinct().size)
     }
 
+    @Test fun cityRidesAreNotDownhillAndKeepTheirMode(){
+        listOf(RideMode.ROAD,RideMode.COMMUTE,RideMode.LEISURE,RideMode.TOUR).forEach{
+            assertSame(it,RideMode.parse(it.name))
+            assertFalse(RideSetup(it).auto)
+        }
+        assertEquals(5,cityBikes.distinct().size)
+    }
+
     @Test fun freerideImageAndCreditShipTogether(){
         val file=File("src/main/res/drawable-nodpi/mode_freeride.webp")
         assertTrue(file.isFile)

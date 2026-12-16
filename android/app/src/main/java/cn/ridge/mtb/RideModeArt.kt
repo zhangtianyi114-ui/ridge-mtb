@@ -20,6 +20,10 @@ import androidx.compose.ui.unit.dp
 // Both screens use the same named modes. Resource selection never depends on ordinal.
 internal val RideMode.cover:Int get()=when(this){
     RideMode.FREE -> R.drawable.bike
+    RideMode.ROAD -> R.drawable.start_road
+    RideMode.LEISURE -> R.drawable.start_friends
+    RideMode.COMMUTE -> R.drawable.forest
+    RideMode.TOUR -> R.drawable.start_coastal
     RideMode.XC -> R.drawable.start_hardride
     RideMode.TRAIL -> R.drawable.start_newtrail
     RideMode.ENDURO -> R.drawable.start_downhill // Reign Advanced on a technical descent
@@ -29,6 +33,10 @@ internal val RideMode.cover:Int get()=when(this){
 
 internal val RideMode.symbol:Ic get()=when(this){
     RideMode.FREE -> Ic.Rec
+    RideMode.ROAD -> Ic.Ahead
+    RideMode.LEISURE -> Ic.Heart
+    RideMode.COMMUTE -> Ic.Clock
+    RideMode.TOUR -> Ic.Map
     RideMode.XC -> Ic.Peak
     RideMode.TRAIL -> Ic.Trail
     RideMode.ENDURO -> Ic.Flag

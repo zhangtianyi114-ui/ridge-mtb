@@ -26,9 +26,8 @@ fun Context.gpsEnabled()=runCatching{
     getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER)
 }.getOrDefault(false)
 
-// Offline trailheads are expected. Starting a local ride needs a current sign-in,
-// never a network roundtrip. Existing rides are recoverable independently.
-internal fun LoginSession?.mayRecord(now:Instant)=
+// A session identifies the owner of a *new* local ride, never permission to record.
+internal fun LoginSession?.canOwnRide(now:Instant)=
     this!=null && !pendingLogout && account.expiresAt>now
 
 class Tracker(private val app:RidgeApp) {
@@ -101,15 +100,7 @@ class Tracker(private val app:RidgeApp) {
     // The notification's pause action uses its own PendingIntent. Keep this
     // component-only intent for both starting and stopping the GPS service.
     private val gpsService=Intent(app,TrackService::class.java)
-    // The final check and creation are serialized with logout. Only the
-    // permission to start is returned to the UI, never a session or account.
-    internal suspend fun withRideAccess(action:()->Unit):Boolean=accountLock.withLock {
-        val allowed=withContext(Dispatchers.IO) { vault.read().mayRecord(Instant.now()) }
-        if(allowed)action()
-        allowed
-    }
-
-    internal suspend fun beginGps(setup:RideSetup,active:()->Boolean,started:()->Unit)=withRideAccess {
+    internal suspend fun beginGps(setup:RideSetup,active:()->Boolean,started:()->Unit) {
         if(active() && !busy && ready && current==null) {
             startRide(-1,setup)
             if(current!=null)started()

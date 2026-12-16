@@ -44,7 +44,7 @@ internal fun LoginPrivacySheet(close: () -> Unit) {
     Sheet("登录与隐私",close) {
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp)) {
             Gap(8)
-            TextBlock("手机号用于验证身份和登录。首次验证成功后，RIDGE 会为你创建账号。开始新的定位记录需要登录。退出后仍能继续未完成的骑行，查看本机轨迹和导出 GPX。")
+            TextBlock("手机号用于验证身份和登录。首次验证成功后，RIDGE 会为你创建账号。不登录也能记录骑行。仅在使用备份、发帖和车队等账号服务时需要登录。退出后仍能继续未完成的骑行，查看本机轨迹和导出 GPX。")
             Gap(16)
             Label("短信登录",16,bold=true)
             Gap(6)
