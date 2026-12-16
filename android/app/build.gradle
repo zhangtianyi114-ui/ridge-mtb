@@ -112,6 +112,12 @@ android {
             }
         }
     }
+    // The invite APK must also build on a clean checkout without the licensed carrier SDK.
+    ['release','debug','preview'].each { variant ->
+        def provider = deviceLab && variant != 'release' ? 'invite' : 'carrier'
+        sourceSets[variant].java.srcDir("src/$provider/java")
+        if (provider == 'carrier') sourceSets[variant].manifest.srcFile('src/carrier/AndroidManifest.xml')
+    }
     packaging.resources.excludes += ['META-INF/AL2.0', 'META-INF/LGPL2.1']
 }
 // Both APK and AAB packaging go through this check. Unit tests and lint
@@ -138,7 +144,11 @@ dependencies {
     implementation 'androidx.work:work-runtime:2.10.1'
     implementation 'com.garmin:fit:21.223.0'
     testImplementation 'org.json:json:20250107'
-    implementation files('libs/fusionauth-1.2.16-online-release.aar')
+    releaseImplementation files('libs/fusionauth-1.2.16-online-release.aar')
+    if (!deviceLab) {
+        debugImplementation files('libs/fusionauth-1.2.16-online-release.aar')
+        previewImplementation files('libs/fusionauth-1.2.16-online-release.aar')
+    }
     implementation "androidx.startup:startup-runtime:1.1.1"
     implementation "androidx.exifinterface:exifinterface:1.4.1"
     implementation 'androidx.appcompat:appcompat:1.6.1'

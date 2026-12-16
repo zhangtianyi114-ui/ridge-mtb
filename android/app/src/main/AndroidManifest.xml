@@ -38,12 +38,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".FusionPolicyActivity" android:exported="false">
-            <intent-filter>
-                <action android:name="com.fusion.auth"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-            </intent-filter>
-        </activity>
         <service android:name=".TrackService" android:exported="false"
             android:foregroundServiceType="location" android:stopWithTask="false"/>
     </application>

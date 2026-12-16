@@ -1,9 +1,6 @@
 package cn.ridge.mtb
 
 import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -24,19 +21,6 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
-
-internal const val FUSION_NOTICE =
-    "https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202112211045_86198.html"
-
-internal fun Context.openLoginNotice(url: String) {
-    val uri = Uri.parse(url)
-    if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) {
-        hint("暂时无法打开这份协议，请稍后再试")
-        return
-    }
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)) }
-        .onFailure { hint("未找到可用浏览器") }
-}
 
 // Only callable by this application. Open the carrier's terms in the browser
 // without granting a WebView access to local files or JavaScript bridges.
