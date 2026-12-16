@@ -111,7 +111,7 @@ internal fun PrivateRoutes(){
                             nav.report(ride.id)
                         }
                     }
-                }else TextBlock("文件没有完整的骑行时间，只能保存为路线。",Sunny,14)
+                }else TextBlock("文件缺少完整的骑行时间，或属于路书、其他运动。只保存为路线。",Sunny,14)
                 Field(name,"路线名称"){name=it.take(60)}
                 Action("保存为私人路线",Modifier.fillMaxWidth(),Ic.Trail,Soft,Paper,enabled=name.isNotBlank() && !busy){
                     pending=null

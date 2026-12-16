@@ -29,7 +29,12 @@ private fun readFit(bytes:ByteArray):List<Fix>{
     val result=ArrayList<Fix>()
     var split=true
     var course=false
+    var otherSport=false
     bus.addListener(FileIdMesgListener{ course=it.type==com.garmin.fit.File.COURSE })
+    bus.addListener(SessionMesgListener{
+        val sport=it.sport
+        if(sport!=null && sport!=Sport.CYCLING && sport!=Sport.E_BIKING && sport!=Sport.GENERIC)otherSport=true
+    })
     bus.addListener(EventMesgListener{ if(it.event==Event.TIMER) split=true })
     bus.addListener(RecordMesgListener{ point ->
         val lat=point.positionLat
@@ -42,7 +47,8 @@ private fun readFit(bytes:ByteArray):List<Fix>{
         split=false
     })
     require(decoder.read(bytes.inputStream(),bus,bus))
-    return result
+    // A session is often encoded *after* all position records.
+    return if(course || otherSport)result.map{it.copy(whenMs=0)} else result
 }
 
 // A route has no time axis. Do not invent dates, speed or elapsed time to turn it into an activity.

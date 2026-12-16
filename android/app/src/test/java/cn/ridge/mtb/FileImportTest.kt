@@ -21,7 +21,7 @@ class FileImportTest {
         assertTrue(runCatching{parseFile(xml.dropLast(5).byteInputStream())}.isFailure)
         assertTrue(runCatching{parseFile(xml.replace("00:00:30Z","bad").byteInputStream())}.isFailure)
     }
-    private fun fit(timed:Boolean):ByteArray {
+    private fun fit(timed:Boolean,sport:Sport=Sport.CYCLING):ByteArray {
         val encoder=BufferEncoder()
         encoder.open()
         encoder.write(FileIdMesg().apply{type=com.garmin.fit.File.ACTIVITY})
@@ -32,7 +32,14 @@ class FileImportTest {
                 if(timed)timestamp=DateTime(Date(1760000000000L+i*3000L))
             })
         }
+        encoder.write(SessionMesg().apply{setSport(sport)})
         return encoder.close()
+    }
+    @Test fun scheduledCoursesAndOtherActivitiesCannotCreateRideResults(){
+        val plan=xml.replace("<trk><trkseg>","<rte>").replace("</trkseg></trk>","</rte>").replace("trkpt","rtept")
+        assertNull(parseFile(plan.byteInputStream()).ride)
+        assertNull(parseFile(fit(true,Sport.RUNNING).inputStream()).ride)
+        assertNotNull(parseFile(fit(true,Sport.E_BIKING).inputStream()).ride)
     }
     @Test fun realFitEncoderAndCorruption(){
         val bytes=fit(true)
