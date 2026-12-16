@@ -58,7 +58,7 @@ internal suspend fun refreshCatalogDetail(previous:CatalogRow?,fetch:suspend ()-
 // Only the public endpoints accept these IDs. Never reinterpret them as a local
 // trail's list index, a local ride ID, or an identifier for a draft post.
 internal object PublicCatalog {
-    private const val BASE="https://trails.maplezhang.top/v1/"
+    private val BASE="$serviceOrigin/v1/"
     internal fun endpoint(kind:CatalogKind,cursor:Long?=null,id:Long?=null,parksOnly:Boolean=false):String {
         require(!parksOnly || (kind==CatalogKind.TRAILS && id==null))
         require(cursor==null || id==null)

@@ -197,7 +197,7 @@ internal fun releaseBody(input:InputStream):String=input.use{
     Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(out.toByteArray())).toString()
 }
 
-private fun connection(path:String)=(URL("$host/v1/app/$path").openConnection() as HttpsURLConnection).apply{
+private fun connection(path:String)=(URL("$serviceOrigin/v1/app/$path").openConnection() as HttpsURLConnection).apply{
     instanceFollowRedirects=false
     useCaches=false
     connectTimeout=3200

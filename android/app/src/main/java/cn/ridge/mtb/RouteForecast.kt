@@ -195,7 +195,7 @@ internal object RouteWeatherApi {
 
     suspend fun query(cell:ForecastCell)=withContext(Dispatchers.IO) {
         checkAllowed()
-        val http=URL("https://trails.maplezhang.top/v1/weather/hourly").openConnection() as HttpsURLConnection
+        val http=URL("$serviceOrigin/v1/weather/hourly").openConnection() as HttpsURLConnection
         try {
             http.requestMethod="POST"
             http.useCaches=false

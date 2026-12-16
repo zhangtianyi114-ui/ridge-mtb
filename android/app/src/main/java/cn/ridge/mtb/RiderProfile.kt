@@ -375,7 +375,7 @@ private fun RiderEditorContent(data:RiderDetails,api:RiderProfileApi,reload:()->
                 if(!busy && validRiderText(single,RIDER_BIO_LENGTH))bio=single
             }
             Gap(14)
-            TextBlock("保存后，登录骑友可查看以上资料。照片会移除拍摄信息，请留意画面中的隐私。资料保存在新加坡。",Muted,13)
+            TextBlock("保存后，登录骑友可查看以上资料。照片会移除拍摄信息，请留意画面中的隐私。资料保存在${serviceRegion}。",Muted,13)
             if(status!=0){
                 Gap(12);TextBlock(profileFailure(status),Sunny,14)
                 if(status==401 || status==409){

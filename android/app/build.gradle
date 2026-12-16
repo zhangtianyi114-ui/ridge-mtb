@@ -14,6 +14,15 @@ def mapboxPublicToken = localConfig.getProperty('MAPBOX_PUBLIC_TOKEN', '').trim(
 // signing passwords via environment variables, never via generated resources.
 def external = { String key -> (System.getenv(key) ?: localConfig.getProperty(key, '')).trim() }
 def storeChannel = external('RIDGE_STORE_CHANNEL') ?: 'china'
+// An unconfigured preview must never send credentials or tracks to production.
+def labOrigin = external('RIDGE_TEST_ORIGIN') ?: 'https://ridge-test.invalid'
+def chinaOrigin = external('RIDGE_CHINA_ORIGIN')
+def legacyOrigin = 'https://trails.maplezhang.top'
+[labOrigin,chinaOrigin].findAll().each { origin ->
+    if (!(origin ==~ /https:\/\/[a-z0-9][a-z0-9.-]*[a-z0-9](:[0-9]{1,5})?/) ||
+        new URI(origin).host == 'trails.maplezhang.top') throw new GradleException('Expected a separate HTTPS origin')
+}
+if (chinaOrigin && new URI(labOrigin).host == new URI(chinaOrigin).host) throw new GradleException('Test and production must be separate')
 def productionToken = external('RIDGE_STORE_MAPBOX_PUBLIC_TOKEN')
 def productionScheme = external('RIDGE_STORE_FUSION_SCHEME')
 def weatherLicensed = external('RIDGE_WEATHER_LICENSED') == 'true'
@@ -60,13 +69,15 @@ android {
         }
     }
     buildTypes {
-        debug {}
+        debug { applicationIdSuffix '.lab' }
         preview {
             initWith release
+            applicationIdSuffix '.lab'
             signingConfig signingConfigs.debug
             matchingFallbacks = ['release']
         }
         release {
+            buildConfigField 'String', 'API_ORIGIN', '"'+(storeChannel=='china' ? chinaOrigin : legacyOrigin)+'"'
             if (hasSignature) signingConfig signingConfigs.production
             buildConfigField 'String', 'DISTRIBUTION', '"'+storeChannel+'"'
             buildConfigField 'String', 'FUSION_SCHEME', '"'+productionScheme+'"'
@@ -77,6 +88,7 @@ android {
             }
         }
         [debug, preview].each { variant ->
+            variant.buildConfigField 'String', 'API_ORIGIN', '"'+labOrigin+'"'
             variant.buildConfigField "boolean", "PREVIEW_WEATHER", "true"
             // The console binds this public identifier to the preview certificate.
             variant.buildConfigField 'String', 'FUSION_SCHEME', '"FA000000009859002056"'
@@ -96,6 +108,7 @@ android {
 def checkStore = tasks.register('verifyStoreInputs') {
     doLast {
         def missing = []
+        if (storeChannel == 'china' && (!chinaOrigin || external('RIDGE_CHINA_STORAGE_CONFIRMED')!='true')) missing.add('mainland API and confirmed storage')
         if (!hasSignature || !rootProject.file(signingPath).isFile()) missing.add('production signing')
         else if (rootProject.file(signingPath).canonicalFile == android.signingConfigs.debug.storeFile.canonicalFile ||
                  signingAlias.equalsIgnoreCase('androiddebugkey')) missing.add('non-debug signing')

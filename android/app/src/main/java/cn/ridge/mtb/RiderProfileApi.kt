@@ -109,7 +109,7 @@ internal class RiderProfileApi(ctx:Context) {
         val bytes=data.toString().toByteArray()
         require(bytes.size<=1024*1024)
         currentCoroutineContext().ensureActive()
-        val conn=URL("https://trails.maplezhang.top/v1/community/profile").openConnection() as HttpsURLConnection
+        val conn=URL("$serviceOrigin/v1/community/profile").openConnection() as HttpsURLConnection
         try {
             conn.requestMethod="POST"
             conn.useCaches=false

@@ -74,7 +74,7 @@ internal class TeamApi(context: Context) {
             !it.pendingLogout && it.account.expiresAt > Instant.now()
         } ?: throw TeamError(401)
         val data = body.put("action", action).toString().toByteArray()
-        val conn = URL("https://trails.maplezhang.top/v1/community/teams").openConnection() as HttpsURLConnection
+        val conn = URL("$serviceOrigin/v1/community/teams").openConnection() as HttpsURLConnection
         try {
             conn.requestMethod = "POST"
             conn.useCaches = false

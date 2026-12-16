@@ -10,7 +10,7 @@ import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 
 internal class RidgeAuthApi : AccountRemote {
-    private val base = "https://trails.maplezhang.top/v1/auth/"
+    private val base = "$serviceOrigin/v1/auth/"
 
     override fun methods() = parse {
         val json=request("options")

@@ -54,9 +54,9 @@ internal fun LoginPrivacySheet(close: () -> Unit) {
             Gap(6)
             TextBlock("选择一键登录后，阿里云号码认证服务会与运营商核对本机号码。验证时可能临时使用移动网络，并读取网络类型、IP 地址、运营商、设备型号、系统版本和 SIM 卡状态等信息。若改用页面内的短信验证，还会使用你输入的手机号和验证码。")
             Gap(16)
-            Label("信息跨境处理",16,bold=true)
+            Label("服务与数据存储",16,bold=true)
             Gap(6)
-            TextBlock("RIDGE 在新加坡接收并处理手机号和验证信息。账号资料中会保留由手机号生成的标识、号码后四位、注册时间和最近登录时间，不保存完整手机号。")
+            TextBlock("RIDGE 在${serviceRegion}接收并处理手机号和验证信息。账号资料中会保留由手机号生成的标识、号码后四位、注册时间和最近登录时间，不保存完整手机号。")
             Gap(16)
             Label("登录状态与骑行数据",16,bold=true)
             Gap(6)
@@ -95,6 +95,10 @@ internal fun RideLogin(onClose:()->Unit,onSignedIn:()->Unit) {
 
 @Composable
 private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,onSignedIn:(()->Unit)?) {
+    if (!serviceConfigured) {
+        TextBlock("离线内测版未连接账号服务。可直接骑行、导入文件和查看本机报告。", Muted, 14, Modifier.padding(16.dp))
+        return
+    }
     val ctx = LocalContext.current
     val activity = ctx.hostActivity()
     val nav = LocalNav.current
@@ -234,7 +238,7 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
         onClose?.invoke()
     }
     if (show && notice) LoginPrivacySheet { notice=false }
-    else if (show) Sheet(if(onClose!=null)"登录后开始记录" else if (account == null && !status.pendingLogout) "登录 RIDGE" else "我的账号", ::close) {
+    else if (show) Sheet(if(onClose!=null)"登录 RIDGE" else if (account == null && !status.pendingLogout) "登录 RIDGE" else "我的账号", ::close) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Gap(6)
             if (status.pendingLogout) {
@@ -271,7 +275,7 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
                             verticalAlignment=V){
                             Checkbox(checked=accepted,onCheckedChange=null)
                             Gap(10)
-                            TextBlock("我已阅读并同意《登录与隐私》，同意跨境处理手机号和验证信息。",Body,13)
+                            TextBlock("我已阅读并同意《登录与隐私》，同意在${serviceRegion}处理手机号和验证信息。",Body,13)
                         }
                     }
                     if(available.sms){

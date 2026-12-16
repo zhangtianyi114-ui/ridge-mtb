@@ -12,7 +12,7 @@ class PublicCatalogTest {
         """{"id":"$id","title":"小雨","author":"样本","trailId":"16","publishedAt":"2026-12-14T00:05:00Z","preview":"注意路滑"}"""
 
     @Test fun publicReadsOnlyUseSupportedPaths(){
-        assertEquals("https://trails.maplezhang.top/v1/community/posts",api.endpoint(posts))
+        assertEquals("$serviceOrigin/v1/community/posts",api.endpoint(posts))
         assertTrue(api.endpoint(trails,32).endsWith("/v1/trails?cursor=32"))
         assertTrue(api.endpoint(trails,id=42).endsWith("/v1/trails/42"))
         assertTrue(runCatching{api.endpoint(posts,2,1)}.isFailure)

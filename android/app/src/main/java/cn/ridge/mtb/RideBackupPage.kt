@@ -167,7 +167,7 @@ internal fun RideBackupPage() {
         LaunchedEffect(canUpload) { if (!canUpload) saving = null }
         if (canUpload) saving?.let { ride ->
             Confirm("备份这条轨迹？",
-                "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔和里程将上传并存储在境外（新加坡），仅尾号 ${owner.lastFour} 的账号可查看和删除。照片、车辆信息与分趟成绩不会上传。",
+                "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔和里程将上传并存储在${serviceRegion}，仅尾号 ${owner.lastFour} 的账号可查看和删除。照片、车辆信息与分趟成绩不会上传。",
                 "确认备份", { saving = null }) {
                 saving = null
                 begin {

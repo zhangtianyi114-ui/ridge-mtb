@@ -324,7 +324,7 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
             }
             Gap(12);Label(if(area.isEmpty())"不附带位置" else "大致位置  ${clubAreaLabel(area)}",14,Body,true,lines=2)
             Gap(8)
-            TextBlock("以上内容将存储在新加坡。不会上传骑行轨迹或照片的拍摄信息。",Muted,13)
+            TextBlock("以上内容将存储在${serviceRegion}。不会上传骑行轨迹或照片的拍摄信息。",Muted,13)
             Gap(14)
             Action("确认发布",Modifier.fillMaxWidth()){storeOrSend(true)}
         }

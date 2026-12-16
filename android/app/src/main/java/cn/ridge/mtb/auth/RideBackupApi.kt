@@ -25,7 +25,7 @@ internal class RideBackupApi(context: Context) {
         val bytes = body.toString().toByteArray()
         val session = session(owner)
         currentCoroutineContext().ensureActive()
-        val conn = URL("https://trails.maplezhang.top/v1/rides/backup").openConnection() as HttpsURLConnection
+        val conn = URL("$serviceOrigin/v1/rides/backup").openConnection() as HttpsURLConnection
         try {
             conn.requestMethod = "POST"
             conn.useCaches = false

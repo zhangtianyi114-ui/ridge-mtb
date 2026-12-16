@@ -23,7 +23,7 @@ internal class ClosureTicket(
 }
 
 internal const val CLOSE_WORD = "注销账号"
-internal const val PUBLIC_CLOSURE_PAGE = "https://trails.maplezhang.top/account-delete"
+internal val PUBLIC_CLOSURE_PAGE = "$serviceOrigin/account-delete"
 
 internal fun LoginSession?.matchesClosureSession(expected: LoginSession, now: Instant): Boolean =
     this != null && !pendingLogout && !expected.pendingLogout && token == expected.token &&

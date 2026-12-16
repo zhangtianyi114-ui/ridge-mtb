@@ -48,7 +48,7 @@ internal class ClubApi(ctx:Context){
             val session=accountLock.withLock{vault.read()}?.takeIf{
                 !it.pendingLogout && it.account.expiresAt>Instant.now() && (owner==null || owner==it.account.id)
             }?:throw ClubError(401)
-            val conn=URL("https://trails.maplezhang.top/v1/community/"+path).openConnection() as HttpsURLConnection
+            val conn=URL("$serviceOrigin/v1/community/"+path).openConnection() as HttpsURLConnection
             try{
                 conn.requestMethod="POST"
                 conn.useCaches=false
