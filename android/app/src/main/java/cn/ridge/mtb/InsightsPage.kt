@@ -50,7 +50,7 @@ private fun ShareCard(card:InsightCard){
 }
 
 @Composable
-private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate){
+private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate,samples:Boolean){
     var offset by rememberSaveable(monthly){mutableIntStateOf(0)}
     val data=remember(history,today,monthly,offset){periodReport(history,today,monthly,offset)}
     val current=data.current
@@ -58,7 +58,7 @@ private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate){
     val unit=if(monthly)"月" else "周"
     val prevLabel=if(monthly)"上个月" else "上一周"
     val nextLabel=if(monthly)"下个月" else "下一周"
-    val title=if(monthly)"骑行月报" else "骑行周报"
+    val title=(if(samples)"模拟" else "")+if(monthly)"骑行月报" else "骑行周报"
     val range="${data.start.format(shortDay)} – ${data.end.format(shortDay)}"
     val previous="${data.previousStart.format(shortDay)} – ${data.previousEnd.format(shortDay)}"
     val longest=current.longest
@@ -124,7 +124,7 @@ private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate){
 }
 
 @Composable
-private fun ComparisonPanel(history:List<Ride>,initial:Long?){
+private fun ComparisonPanel(history:List<Ride>,initial:Long?,samples:Boolean){
     val nav=LocalNav.current
     val rides=history.filter{it.fixes>=6 && it.distance>=300 && it.durationMs>0}
     var selected by rememberSaveable(initial){mutableStateOf(initial?:rides.firstOrNull()?.id)}
@@ -211,7 +211,7 @@ private fun ComparisonPanel(history:List<Ride>,initial:Long?){
         TextBlock("按轨迹距离四等分，按相邻采样点估算。跨越断点或缺少时间的路段不比较。",Muted,13)
     }
     Gap(14)
-    ShareCard(InsightCard("同路线对比 · ${data.matches.size+1} 次骑行",gain(delta),listOf(
+    ShareCard(InsightCard((if(samples)"模拟" else "")+"同路线对比 · ${data.matches.size+1} 次骑行",gain(delta),listOf(
         "里程" to ride.kmText+" km","本次用时" to hms(ride.seconds),"对照用时" to hms(other.seconds),
         "平均速度" to ride.averageText+" km/h"),if(ride.durationMs<best)"刷新同路线最快用时" else "同路线最快 · "+durationText(best)))
 }
@@ -219,21 +219,35 @@ private fun ComparisonPanel(history:List<Ride>,initial:Long?){
 @Composable
 internal fun InsightsPage(initial:Long?){
     val nav=LocalNav.current
-    val history=nav.tracker.history.filterNot{it.isDemo}
+    val links=if(BuildConfig.DEVICE_LAB)rememberRideLinks() else emptyMap()
+    val available=nav.tracker.history.filter { !it.isDemo && (!BuildConfig.DEVICE_LAB || it.id in links) }
+    val (samples,rides)=available.partition{links[it.id]?.source==LAB_RIDE}
+    // A deep link from a lab report can still compare samples, separately from real rides.
+    var selectedSamples by rememberSaveable(initial){mutableStateOf<Boolean?>(null)}
+    val simulated=samples.isNotEmpty() && (selectedSamples ?: samples.any{it.id==initial})
+    val history=if(simulated)samples else rides
     var section by rememberSaveable{mutableIntStateOf(if(initial==null)0 else 2)}
     val today=LocalDate.now()
     Column(Modifier.fillMaxSize().navigationBarsPadding()){
         Bar("骑行分析",nav::back){Tag("Pro · 免费内测")}
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            listOf("周报","月报","同路线").forEachIndexed{i,label->Chip(label,section==i){section=i}}
+        Box(Modifier.fillMaxWidth().padding(horizontal=16.dp)){
+            SegmentControl(listOf("周报","月报","同路线"),section){section=it}
         }
-        key(section){
+        if(samples.isNotEmpty()){
+            Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=V){
+                Label(if(simulated)"内测模拟 · 不计入实骑" else "实骑与导入活动",13,Muted,mod=Modifier.weight(1f))
+                Label(if(simulated)"查看实骑" else "查看模拟分析",14,Accent,true,
+                    Modifier.touch{selectedSamples=!simulated}.padding(vertical=13.dp))
+            }
+        }
+        key(section,simulated){
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp,6.dp)){
-                if(section==2)ComparisonPanel(history,initial) else PeriodPanel(history,section==1,today)
+                if(section==2)ComparisonPanel(history,initial?.takeIf{id->history.any{it.id==id}},simulated)
+                else PeriodPanel(history,section==1,today,simulated)
                 Gap(12)
                 TextBlock("仅在本机分析，不计模拟试骑。均速按骑行时间计算，路线匹配以轨迹和方向为准。",Muted,13)
                 Gap(12)
-                TrialPanel(history,today)
+                if(!simulated)TrialPanel(rides,today)
                 Gap(20)
             }
         }

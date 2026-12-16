@@ -6,6 +6,12 @@ import java.util.UUID
 import kotlin.math.roundToLong
 
 class LabRideTest {
+    @Test fun labSampleIsSimulatedEvenThoughItHasRealReportFields(){
+        val r=sampleRide(1790000000123L).ride!!
+        assertTrue(r.simulated(LAB_RIDE))
+        assertTrue(r.copy(trail=0).simulated(null))
+        for(source in listOf("gps","gpx","fit","cloud"))assertFalse(r.simulated(source))
+    }
     @Test fun simulatedRideSurvivesCloudRoundTripAndRejectsRealCoordinates() {
         val sample=sampleRide(1790000000123L)
         val r=requireNotNull(sample.ride)

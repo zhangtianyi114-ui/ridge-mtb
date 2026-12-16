@@ -52,7 +52,12 @@ fun RecordStart() {
     var choice by rememberSaveable(n.store.str("simulation-trail")){mutableIntStateOf(n.store.str("simulation-trail").toIntOrNull()?.takeIf{it in trails.indices}?:0)}
     var choose by rememberSaveable{mutableStateOf(false)}
     Column{
-        Bar("骑行记录"){RoundIcon(Ic.Clock,"骑行历史"){n.open("history")}}
+        var appearance by rememberSaveable { mutableStateOf(false) }
+        if(appearance)AppearancePicker(n.store){appearance=false}
+        Bar("骑行记录"){
+            ToolbarButton(Ic.Appearance,"外观"){appearance=true}
+            ToolbarButton(Ic.Clock,"骑行历史"){n.open("history")}
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
             if(current==null)RideSetupPanel(choice,{choose=true},begin)
             else Box(Modifier.padding(16.dp,7.dp).fillMaxWidth().heightIn(min=308.dp).panel(24)){
@@ -76,7 +81,10 @@ fun RecordStart() {
             }
             SectionHead("最近骑行","全部记录"){n.open("history")}
             if(tracker.history.isEmpty()) TextBlock("保存骑行后，可在这里回看轨迹和数据。",Muted,14,Modifier.padding(20.dp,8.dp))
-            else tracker.history.take(3).forEach{RideRow(it)}
+            else {
+                val links=rememberRideLinks()
+                tracker.history.take(3).forEach{RideRow(it,links[it.id])}
+            }
             Spacer(Modifier.height(LocalDockSpace.current+12.dp))
         }
     }

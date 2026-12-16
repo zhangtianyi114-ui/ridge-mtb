@@ -18,6 +18,13 @@ class AppearanceTest {
         val y=b.luminance()+.05f
         return maxOf(x,y)/minOf(x,y)
     }
+    @Test fun primaryButtonsHaveReadableTextInBothContrastModes(){
+        for(light in listOf(true,false))for(high in listOf(true,false)){
+            val c=ridgeColors(light,high)
+            assertTrue(ratio(c.buttonFill(),c.buttonInk())>=4.5f)
+            assertTrue(ratio(c.buttonFill(),c.base)>=3f)
+        }
+    }
     @Test fun textAndActionsRemainReadableOnDayAndNightSurfaces(){
         for(light in listOf(true,false))for(high in listOf(true,false)){
             val c=ridgeColors(light,high)

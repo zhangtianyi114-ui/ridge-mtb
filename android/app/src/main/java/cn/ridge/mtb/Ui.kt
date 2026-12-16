@@ -49,6 +49,8 @@ internal fun RidgeTheme(store:Store,content:@Composable () -> Unit) {
         defaults.copy(primary=c.accent,onPrimary=if(daylight)Color.White else Ink,
             secondary=c.accent,onSecondary=if(daylight)Color.White else Ink,
             background=c.base,surface=c.tile,surfaceContainer=c.tile,surfaceContainerHigh=c.soft,
+            surfaceVariant=c.soft,primaryContainer=c.moss,onPrimaryContainer=c.accent,
+            secondaryContainer=c.moss,onSecondaryContainer=c.accent,outlineVariant=c.rule,
             onSurface=c.title,onBackground=c.title,onSurfaceVariant=c.muted,outline=c.rule,
             error=c.alert,scrim=Color.Black)
     }
@@ -74,7 +76,7 @@ fun Modifier.panel(radius:Int=18, color:Color)=clip(RoundedCornerShape(radius.dp
 fun Modifier.desc(label:String) = semantics { contentDescription=label }
 
 @Composable fun Gap(n:Int) = Spacer(Modifier.size(n.dp))
-@Composable fun RuleLine(mod:Modifier=Modifier) = HorizontalDivider(mod,.75.dp,Rule)
+@Composable fun RuleLine(mod:Modifier=Modifier) = HorizontalDivider(mod,if(LocalRidgeColors.current.highContrast)1.dp else .5.dp,Rule)
 @Composable fun Label(s:String,size:Int=14,c:Color=Paper,bold:Boolean=false,mod:Modifier=Modifier,
                        lines:Int=1, align:TextAlign?=null, family:FontFamily?=null) {
     Text(s,modifier=mod,fontSize=size.sp,color=c,fontWeight=if(bold) FontWeight.SemiBold else FontWeight.Normal,
@@ -110,6 +112,11 @@ fun Modifier.desc(label:String) = semantics { contentDescription=label }
 }
 
 enum class Ic(val data:String) {
+    Settings("M9.8 2.2h4.4l.6 2.4 2.1 1.2 2.4-.7 2.2 3.8-1.8 1.8v2.6l1.8 1.8-2.2 3.8-2.4-.7-2.1 1.2-.6 2.4H9.8l-.6-2.4-2.1-1.2-2.4.7-2.2-3.8 1.8-1.8v-2.6L2.5 8.9l2.2-3.8 2.4.7 2.1-1.2ZM15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0"),
+    Appearance("M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M12 5v14a7 7 0 0 0 0-14Z"),
+    Chart("M4 20v-6m5 6V8m5 12V11m5 9V3"),
+    Cloud("M6.6 18H6a4.7 4.7 0 1 1 .4-9.4A6.25 6.25 0 0 1 18.5 10a4 4 0 0 1-.5 8h-.7M12 21V11m-3.8 3.6L12 11l3.8 3.6"),
+    Bike("M9.5 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0m13 0a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5.5 16l4.3-8h6.5L12 16H5.5ZM12 16 8.3 5M6 5h4M18.5 16 15 4h3"),
     Search("M19 10.6A8.1 8.1 0 1 0 2.8 10.6A8.1 8.1 0 1 0 19 10.6M16.5 16.4l5.1 5.1"),
     Bell("M5 12V9a7 7 0 0 1 14 0v3q0 3 2.4 5.6H2.6Q5 15 5 12M9.5 21Q12 23.8 14.5 21"),
     Plus("M4 12h16M12 4v16"),
@@ -161,6 +168,7 @@ enum class Ic(val data:String) {
             if(solid) drawPath(p,color)
             drawPath(p,color,style=Stroke(if(ic==Ic.More)3.4f else if(solid) 1.1f else stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
             when(ic){
+                Ic.Appearance -> drawArc(color,-90f,180f,true,Offset(5f,5f),androidx.compose.ui.geometry.Size(14f,14f))
                 Ic.Comment -> listOf(7f,12f,17f).forEach { drawCircle(if(solid) Ink else color,1.26f,Offset(it,11.5f)) }
                 Ic.Rec -> drawCircle(color,5f,Offset(12f,12f))
                 Ic.Locate -> drawCircle(color,2.75f,Offset(12f,12f))
@@ -193,7 +201,7 @@ internal fun Modifier.reactionPulse(chosen:Boolean):Modifier {
 @Composable fun Action(text:String, mod:Modifier=Modifier, icon:Ic?=null, bg:Color=PrimaryFill,
                        tint:Color=OnPrimaryFill, enabled:Boolean=true, height:Int=54, textSize:Int=16, action:()->Unit){
     val c=if(enabled)tint else Muted
-    Row(mod.heightIn(min=height.dp).panel(16,if(enabled)bg else Soft)
+    Row(mod.heightIn(min=height.dp).clip(CircleShape).background(if(enabled)bg else Soft)
         .clickable(interactionSource=null,indication=PressMotion,enabled=enabled,role=Role.Button,onClick=action).padding(horizontal=10.dp,vertical=6.dp),
         horizontalArrangement=Arrangement.Center,verticalAlignment=V) {
         if(icon!=null){
@@ -224,20 +232,25 @@ internal fun Modifier.reactionPulse(chosen:Boolean):Modifier {
     }
 }
 @Composable fun Bar(title:String, back:(()->Unit)?=null, trailing:@Composable RowScope.()->Unit={}) {
-    Row(Modifier.fillMaxWidth().padding(start=if(back!=null) 6.dp else 20.dp,end=10.dp)
-        .heightIn(min=58.dp),verticalAlignment=V){
-        if(back!=null) RoundIcon(Ic.Back,"返回",action=back)
-        Label(title,if(back==null)24 else 19,bold=true,mod=Modifier.weight(1f))
+    val root=back==null
+    Row(Modifier.fillMaxWidth().padding(start=if(root)18.dp else 5.dp,end=if(root)14.dp else 10.dp)
+        .heightIn(min=if(root)68.dp else 56.dp),verticalAlignment=V){
+        if(back!=null) RoundIcon(Ic.Back,"返回",tint=Accent,iconSize=24,action=back)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val limit=with(androidx.compose.ui.platform.LocalDensity.current){maxWidth.toSp().value}
+            val headingSize=if(root) minOf(31,(limit/title.length.coerceAtLeast(1)).toInt().coerceAtLeast(20)) else 19
+            Label(title,headingSize,bold=true,mod=Modifier.semantics{heading()},lines=2)
+        }
         trailing()
     }
 }
 @Composable fun RowItem(icon:Ic, title:String, subtitle:String="", color:Color=Paper, action:()->Unit) {
     Row(Modifier.fillMaxWidth().touch(action=action).padding(horizontal=18.dp,vertical=17.dp),verticalAlignment=V){
-        Glyph(icon,21,color)
-        Gap(14)
+        Glyph(icon,21,if(color==Paper)Accent else color,stroke=1.8f)
+        Gap(13)
         Column(Modifier.weight(1f)){
-            Label(title,15,color,true)
-            if(subtitle.isNotEmpty()){Gap(4);Label(subtitle,12,Muted,lines=3)}
+            Label(title,16,color,true)
+            if(subtitle.isNotEmpty()){Gap(3);Label(subtitle,13,Muted,lines=3)}
         }
         Gap(8); Glyph(Ic.Arrow,17,Muted)
     }
@@ -277,7 +290,7 @@ internal fun Modifier.reactionPulse(chosen:Boolean):Modifier {
 @Composable fun Sheet(title:String,close:()->Unit, content:@Composable ColumnScope.()->Unit) {
     ModalBottomSheet(modifier=Modifier.statusBarsPadding(),onDismissRequest=close, sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
         containerColor=Near,contentColor=Paper,dragHandle=null) {
-        Box(Modifier.fillMaxWidth().padding(top=9.dp),contentAlignment=Alignment.Center){Box(Modifier.size(43.dp,4.dp).panel(4,Color(0xFF525B5A)))}
+        Box(Modifier.fillMaxWidth().padding(top=9.dp),contentAlignment=Alignment.Center){Box(Modifier.size(38.dp,5.dp).panel(4,Muted.copy(.45f)))}
         Row(Modifier.fillMaxWidth().padding(start=20.dp,end=10.dp,top=6.dp),verticalAlignment=V){
             Label(title,20,bold=true,mod=Modifier.weight(1f)); RoundIcon(Ic.Close,"关闭",iconSize=20,tint=Body,action=close)
         }

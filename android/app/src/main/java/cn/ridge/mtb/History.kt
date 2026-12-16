@@ -31,8 +31,22 @@ fun Ride.name()=when {
     else->setup.guideRoute?.let{trailById(it)?.name}?:setup.mode.title
 }
 fun Ride.fullDate()=Instant.ofEpochMilli(id).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy.MM.dd  HH:mm"))
+// Lab samples contain complete track data, unlike a simulated ride in the recorder.
+// Keep their origin visible after a restore and in the recent rides list.
+internal fun Ride.simulated(source:String?)=isDemo || source==LAB_RIDE
+
 @Composable
-internal fun RideRow(ride:Ride,link:RideLink?=null){
+internal fun rememberRideLinks():Map<Long,RideLink>{
+    val tracker=LocalNav.current.tracker
+    val revision by syncRevision.collectAsState()
+    val links by produceState<Map<Long,RideLink>>(emptyMap(),revision,tracker.history.size) {
+        value=withContext(Dispatchers.IO){tracker.db.links()}
+    }
+    return links
+}
+
+@Composable
+internal fun RideRow(ride:Ride,link:RideLink?){
     val nav=LocalNav.current
     Row(Modifier.fillMaxWidth().touch{nav.report(ride.id)}.padding(horizontal=19.dp,vertical=13.dp),verticalAlignment=V){
         Box(Modifier.size(69.dp,62.dp).panel(15,Soft),contentAlignment=Alignment.Center){
@@ -47,7 +61,7 @@ internal fun RideRow(ride:Ride,link:RideLink?=null){
         }
         Gap(13)
         Column(Modifier.weight(1f)){
-            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else when(link?.source){LAB_RIDE->"内测模拟";"gpx"->"GPX";"fit"->"FIT";"cloud"->"已恢复";else->"GPS"}}",15,Paper,true)
+            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else when(link?.source){LAB_RIDE->"内测模拟";"gpx"->"GPX";"fit"->"FIT";"cloud"->"已恢复";"gps"->"GPS";else->"本机"}}",15,Paper,true)
             Gap(4)
             Label("${ride.kmText} km    ${hms(ride.seconds)}    ↑ ${ride.upText} m",13,Body)
             Gap(3);Label(ride.fullDate(),12,Muted)
@@ -64,21 +78,21 @@ internal fun RideRow(ride:Ride,link:RideLink?=null){
 @Composable
 fun History(){
     val n=LocalNav.current
-    val revision by syncRevision.collectAsState()
-    val links by produceState<Map<Long,RideLink>>(emptyMap(),revision,n.tracker.history.size) {
-        value=withContext(Dispatchers.IO){n.tracker.db.links()}
-    }
+    val links=rememberRideLinks()
     var filter by rememberSaveable{mutableIntStateOf(0)}
     Column {
         Bar("骑行历史",n::back){
             RoundIcon(Ic.File,"导入 GPX 或 FIT"){n.open("library")}
             Label("轨迹备份",15,Accent,true,Modifier.touch{n.open("backup")}.padding(14.dp))
         }
-        Row(Modifier.fillMaxWidth().padding(18.dp,5.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            listOf("全部","实骑","模拟试骑").forEachIndexed{i,v->Chip(v,i==filter){filter=i}}
+        Box(Modifier.fillMaxWidth().padding(16.dp,5.dp)){
+            SegmentControl(listOf("全部","实骑","模拟试骑"),filter){filter=it}
         }
         FilterPages(filter){section->
-            val rides=n.tracker.history.filter{section==0 || (section==2)==it.isDemo}
+            val rides=n.tracker.history.filter{r->
+                section==0 || ((!BuildConfig.DEVICE_LAB || r.isDemo || r.id in links) &&
+                    (section==2)==r.simulated(links[r.id]?.source))
+            }
             LazyColumn(contentPadding=PaddingValues(bottom=LocalDockSpace.current)) {
                 if(section!=2 && rides.any{!it.isDemo})item{
                     RowItem(Ic.Badge,"骑行分析","周报、月报与同路线对比"){n.open("insights")}
@@ -135,7 +149,7 @@ fun RideReport(id:Long){
     Column{
         Bar("骑行报告",n::back) {
             if(ride!=null)RoundIcon(Ic.Share,"分享骑行数据"){
-                ctx.sharePlain("RIDGE · ${ride.name()}${if(ride.isDemo)"（模拟试骑）" else ""}\n骑行 ${ride.kmText} km · ${ride.verticalName} ${ride.verticalText} m\n用时 ${hms(ride.seconds)} · 均速 ${ride.averageText} km/h")
+                ctx.sharePlain("RIDGE · ${ride.name()}${if(ride.simulated(source))"（模拟骑行）" else ""}\n骑行 ${ride.kmText} km · ${ride.verticalName} ${ride.verticalText} m\n用时 ${hms(ride.seconds)} · 均速 ${ride.averageText} km/h")
             }
         }
         if(ride==null){

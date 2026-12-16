@@ -14,18 +14,8 @@ import kotlin.math.*
 
 @Composable
 internal fun ReportTabs(tab:Int,change:(Int)->Unit) {
-    Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=V){
-        listOf("总览","分趟","分析").forEachIndexed { i,title->
-            val active=tab==i
-            val tint by animateColorAsState(if(active)Paper else Muted,tween(160),label="Report section")
-            val mark by animateDpAsState(if(active)26.dp else 0.dp,spring(.85f,730f),label="Report mark")
-            Column(Modifier.weight(1f).fillMaxHeight().semantics{selected=active}.touch{change(i)},
-                horizontalAlignment=H,verticalArrangement=Arrangement.Center) {
-                Label(title,16,tint,active)
-                Gap(5)
-                Box(Modifier.size(mark,3.dp).panel(2,Accent))
-            }
-        }
+    Box(Modifier.fillMaxWidth().padding(16.dp,5.dp)){
+        SegmentControl(listOf("总览","分趟","分析"),tab,change)
     }
 }
 

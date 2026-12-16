@@ -36,21 +36,22 @@ internal class NavigationGlass(val light:Boolean,val contrast:Boolean,monochrome
     val active=when{
         monochrome->if(light)Color.Black else Color.White
         light && contrast->Color(0xff003e92)
-        light->Color(0xff005abb)
+        light->Color(0xff0059c8)
         contrast->Color(0xffa3d6ff)
-        else->Color(0xff73beff)
+        else->Color(0xff69b1ff)
     }
     val plain=if(light)Color(0xfffafafd) else Color(0xff1a1b1f)
     val track=when {
         contrast -> SolidColor(plain)
-        light -> Brush.verticalGradient(listOf(Color(0xfffcfcfe),Color(0xffefeff2)))
+        light -> Brush.verticalGradient(listOf(Color(0xffe9e9ef),Color(0xffe5e5eb)))
         else -> Brush.verticalGradient(listOf(Color(0xff25262a),Color(0xff1b1c20)))
     }
     val lens=when {
         contrast -> SolidColor(if(light)Color.White else Color.Black)
-        light -> Brush.verticalGradient(listOf(Color(0xffebecef),Color(0xffe0e1e5)))
-        else -> Brush.verticalGradient(listOf(Color(0xff3c3d42),Color(0xff303136)))
+        light -> Brush.verticalGradient(listOf(Color(0xffffffff),Color(0xfffafaff)))
+        else -> Brush.verticalGradient(listOf(Color(0xff45454a),Color(0xff39393e)))
     }
+    val dockLens=if(light && !contrast) SolidColor(Color(0xffe5e5eb)) else lens
 }
 
 @Composable
@@ -255,7 +256,7 @@ fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
                                 drawGlassRim(source,light,.87f*power,false)
                                 clipPath(platePath) {
                                     drawPane(background,bar,rect.center,power,false,colors.light)
-                                    drawRect(material.lens,alpha=.85f-.42f*power)
+                                    drawRect(material.dockLens,alpha=.85f-.42f*power)
                                     drawLayer(ink)
                                 }
                             }
@@ -265,7 +266,7 @@ fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
                         capsule(rect,material.plain)
                         clipPath(platePath){
                             drawPane(background,bar,rect.center,power,false,colors.light)
-                            drawRect(material.lens,alpha=.85f-.42f*power)
+                            drawRect(material.dockLens,alpha=.85f-.42f*power)
                             drawLayer(ink)
                         }
                     }

@@ -105,7 +105,7 @@ internal fun FirstRide(){
                             if(opt.mode!=null && !opt.title.startsWith(opt.mode.label))
                                 Label(opt.mode.label,13,Muted,mod=Modifier.padding(end=12.dp))
                             Box(Modifier.size(21.dp).clip(CircleShape).border(1.5.dp,if(active)Accent else Rule,CircleShape)
-                                .background(if(active)Accent else Color.Transparent),contentAlignment=Alignment.Center){
+                                .background(if(active)PrimaryFill else Color.Transparent),contentAlignment=Alignment.Center){
                                 if(active)Glyph(Ic.Check,15,OnPrimaryFill)
                             }
                         }

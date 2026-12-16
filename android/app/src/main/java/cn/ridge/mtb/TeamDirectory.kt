@@ -25,7 +25,31 @@ internal fun TeamDirectory() {
         if (!visible) delay(320)
         mounted = visible
     }
-    if (visible || mounted) TeamScreen(visible)
+    if (visible || mounted) {
+        if (BuildConfig.DEVICE_LAB) LabTeams() else TeamScreen(visible)
+    }
+}
+
+@Composable
+private fun LabTeams(){
+    val nav=LocalNav.current
+    Column{
+        Bar("车队")
+        LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=LocalDockSpace.current)){
+            item{
+                Column(Modifier.fillMaxWidth().panel(22)){
+                    Thumb(R.drawable.start_friends,Modifier.fillMaxWidth().aspectRatio(1.85f))
+                    Column(Modifier.padding(18.dp)){
+                        Label("车队功能暂未开放",20,bold=true)
+                        Gap(8)
+                        TextBlock("本轮联网内测只开放模拟骑行备份与恢复。你可以先浏览示例路线，或体验模拟试骑。",Muted)
+                        Gap(16)
+                        Action("浏览路线",Modifier.fillMaxWidth(),Ic.Map){nav.root(Tab.Routes)}
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

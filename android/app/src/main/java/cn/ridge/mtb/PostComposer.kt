@@ -111,7 +111,7 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
     var checking by remember{mutableStateOf(true)}
     var draftSaved by rememberSaveable{mutableStateOf(existing)}
     val draft=ClubDraft(id,key,text,topic,area,media,legacy=initial.legacy)
-    val canPublish=currentFeatures().publishing
+    val canPublish=!BuildConfig.DEVICE_LAB && currentFeatures().publishing
     val locked=busy || working || locating
     LaunchedEffect(checkAccount){
         checking=true
@@ -226,10 +226,12 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
         Bar("写动态",::leave){
             Label("存草稿",14,if(locked || !draft.hasContent)Muted else Body,true,
                 Modifier.touch{storeOrSend(false)}.padding(10.dp,14.dp))
-            if(checking)Label("…",14,Muted,mod=Modifier.padding(15.dp))
-            else if(account==null)AccountEntry{checkAccount++}
-            else Action(when{working && uploaded in 0..99->"$uploaded%";working->"处理中";error.isNotEmpty()->"重试";else->"发布"},Modifier.widthIn(min=75.dp),
-                height=42,textSize=15,enabled=canPublish && !locked && draft.ready){focus.clearFocus();dialog="send"}
+            if(!BuildConfig.DEVICE_LAB){
+                if(checking)Label("…",14,Muted,mod=Modifier.padding(15.dp))
+                else if(account==null)AccountEntry{checkAccount++}
+                else Action(when{working && uploaded in 0..99->"$uploaded%";working->"处理中";error.isNotEmpty()->"重试";else->"发布"},Modifier.widthIn(min=75.dp),
+                    height=42,textSize=15,enabled=canPublish && !locked && draft.ready){focus.clearFocus();dialog="send"}
+            }
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(17.dp,8.dp)){
             if(working && uploaded>=0){
@@ -238,7 +240,10 @@ private fun ClubEditor(initial:ClubDraft,box:ClubDraftBox,existing:Boolean,ride:
                 TextBlock(if(uploaded==100)"已上传，正在等待发布确认" else "已上传 $uploaded% · 草稿已保存",Body,14)
                 Gap(10)
             }
-            if(!canPublish){TextBlock("暂时无法发布动态，你可以继续编辑并存入草稿箱。",Sunny,14);Gap(10)}
+            if(!canPublish){
+                TextBlock(if(BuildConfig.DEVICE_LAB)"联网内测仅支持保存在本机草稿箱。" else "暂时无法发布动态，你可以继续编辑并存入草稿箱。",Muted,14)
+                Gap(10)
+            }
             if(error.isNotEmpty()){TextBlock(error,Alert,14);Gap(10)}
             if(initial.legacy){
                 TextBlock("这是旧版草稿。请确认照片与正文，原有评论、示例图片和轨迹不会发布。",Muted,13)

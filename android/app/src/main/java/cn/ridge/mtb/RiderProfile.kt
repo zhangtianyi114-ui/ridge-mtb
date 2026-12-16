@@ -59,11 +59,16 @@ internal fun RiderIdentity(active:Boolean){
     val nav=LocalNav.current
     if (BuildConfig.DEVICE_LAB) {
         Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=V) {
-            Column(Modifier.weight(1f)) {
-                Label("联网内测",19,bold=true)
-                Gap(4)
-                Label("新加坡隔离环境 · 仅模拟数据",13,Muted,lines=2)
+            Box(Modifier.size(44.dp).panel(22,Moss),contentAlignment=Alignment.Center){
+                Glyph(Ic.Peak,26,Accent,stroke=2.2f)
             }
+            Gap(11)
+            Column(Modifier.weight(1f)) {
+                Label("联网内测",18,bold=true)
+                Gap(2)
+                Label("新加坡隔离环境 · 仅模拟数据",12,Muted,lines=2)
+            }
+            Gap(6)
             AccountEntry()
         }
         return

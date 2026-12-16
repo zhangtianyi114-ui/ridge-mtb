@@ -32,7 +32,7 @@ internal val RideMode.cover:Int get()=when(this){
 }
 
 internal val RideMode.symbol:Ic get()=when(this){
-    RideMode.FREE -> Ic.Rec
+    RideMode.FREE -> Ic.Bike
     RideMode.ROAD -> Ic.Ahead
     RideMode.LEISURE -> Ic.Heart
     RideMode.COMMUTE -> Ic.Clock

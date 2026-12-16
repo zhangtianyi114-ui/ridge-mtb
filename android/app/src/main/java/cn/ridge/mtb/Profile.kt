@@ -1,6 +1,7 @@
 package cn.ridge.mtb
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -12,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
-import kotlin.math.roundToInt
 
 @Composable
 fun Teams() = TeamDirectory()
@@ -28,58 +28,53 @@ fun Profile(){
             prepareGearEngine(n.app)
         }
     }
-    val list=n.tracker.history.filterNot{it.isDemo}
+    val links=if(BuildConfig.DEVICE_LAB && n.tracker.history.isNotEmpty())rememberRideLinks() else emptyMap()
+    val list=n.tracker.history.filter{(!BuildConfig.DEVICE_LAB || it.id in links) && !it.simulated(links[it.id]?.source)}
     var offline by rememberSaveable{mutableStateOf(false)}
     val off=allTrails.filter{db.flag("offline-${it.id}")}
     val following=samples.distinctBy{it.author}.count{db.follows(it)}
     val posts=db.posts()
     val saves=posts.count{db.flag("save-${it.id}")}+allTrails.count{db.flag("trail-${it.id}")}
+    var appearance by rememberSaveable{ mutableStateOf(false) }
+    if(appearance)AppearancePicker(db){appearance=false}
     Column {
         Bar("我的"){
-            Row(Modifier.heightIn(min=46.dp).touch("打开设置"){n.open("settings")}.padding(horizontal=10.dp),verticalAlignment=V){
-                Label("设置",15,Body,true);Gap(3);Glyph(Ic.Arrow,16,Body)
-            }
+            ToolbarButton(Ic.Appearance,"外观"){appearance=true}
+            ToolbarButton(Ic.Settings,"设置"){n.open("settings")}
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
-            RiderIdentity(n.atRoot && n.tab==Tab.Me)
-            if(BuildConfig.DEVICE_LAB) {
-                Action("测试上传与恢复",Modifier.fillMaxWidth(),Ic.Download){n.open("backup")}
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
+            Column(Modifier.fillMaxWidth().panel(20)){
+                Box(Modifier.padding(horizontal=15.dp)){RiderIdentity(n.atRoot && n.tab==Tab.Me)}
+                if(BuildConfig.DEVICE_LAB){
+                    GroupDivider()
+                    GroupRow(Ic.Cloud,"测试上传与恢复"){n.open("backup")}
+                }
             }
             AppNotice()
             Gap(14)
-            Box(Modifier.fillMaxWidth().panel(22)){
-                Thumb(if(Daylight)R.drawable.day else R.drawable.night,Modifier.matchParentSize())
-                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Base.copy(.93f),Base.copy(if(Daylight).67f else .4f)))))
-                Column(Modifier.padding(18.dp)){
-                    Row(verticalAlignment=V){
-                        Label("累计骑行里程",14,Accent,true,Modifier.weight(1f))
-                        Glyph(Ic.Trail,23,Accent)
-                    }
-                    Gap(9)
-                    Num(decimal(list.sumOf{it.km},2),44,unit="km",unitSize=19)
-                    Gap(16)
-                    Row{
-                        DataPair("骑行次数","${list.size}",22,mod=Modifier.weight(.76f))
-                        DataPair("总爬升",if(list.any{it.hasElevation})list.sumOf{it.ascent}.roundToInt().toString() else "—",22,"m",Modifier.weight(1f))
-                        DataPair("骑行时间",hms(list.sumOf{it.seconds}),22,mod=Modifier.weight(1.16f))
-                    }
-                }
-            }
-            Gap(15)
+            RideSummary(list){n.open("insights")}
+            Gap(16)
             Column(Modifier.fillMaxWidth().panel(19)){
-                RowItem(Ic.File,"装备手册","查配件、选配整车、管理车库"){n.open("gear")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Trail,"骑行偏好",db.rideSetup().let{"${it.mode.title} · ${it.bike}"}){n.open("welcome")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
                 val demos=n.tracker.history.size-list.size
-                RowItem(Ic.Badge,"骑行分析 · Pro","周报、月报、同路线对比 · 免费内测"){n.open("insights")}
-                RuleLine()
-                RowItem(Ic.Clock,"骑行历史",if(demos>0)"骑行 ${list.size} 次，模拟试骑 $demos 次" else "骑行 ${list.size} 次"){n.open("history")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Save,"我的收藏  ·  $saves"){n.open("saved")}
-                RowItem(Ic.Download,"离线路线  ·  ${off.size}"){offline=true}
-                RowItem(Ic.Edit,"草稿箱","继续编辑未发布的动态和旧版图文"){n.open("drafts")}
-                if(following>0)RowItem(Ic.Team,"关注的骑友  ·  $following"){n.open("following")}
+                GroupRow(Ic.Clock,"骑行历史",if(demos>0)"${list.size} 次 · 模拟 $demos 次" else "${list.size} 次"){n.open("history")}
+                GroupDivider()
+                GroupRow(Ic.Chart,"骑行分析 · Pro","免费内测"){n.open("insights")}
+                GroupDivider()
+                GroupRow(Ic.Bike,"骑行偏好",db.rideSetup().let{"${it.mode.label} · ${it.bike}"}){n.open("welcome")}
+                GroupDivider()
+                GroupRow(Ic.File,"装备手册","选配与车库"){n.open("gear")}
+            }
+            Gap(16)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                GroupRow(Ic.Save,"我的收藏",saves.toString()){n.open("saved")}
+                GroupDivider()
+                GroupRow(Ic.Download,"离线路线","${off.size} 条"){offline=true}
+                GroupDivider()
+                GroupRow(Ic.Edit,"草稿箱"){n.open("drafts")}
+                if(following>0){
+                    GroupDivider()
+                    GroupRow(Ic.Team,"关注的骑友",following.toString()){n.open("following")}
+                }
             }
             if(!BuildConfig.DEVICE_LAB) Column(Modifier.fillMaxWidth().padding(top=16.dp).panel(19)){
                 RowItem(Ic.Me,"个人主页","查看资料和已发布的动态"){n.open("profile/0")}
@@ -148,41 +143,48 @@ internal fun RiderSettings(){
             }
             Gap(16)
             Column(Modifier.fillMaxWidth().panel(19)){
-                RowItem(Ic.Trail,"骑行偏好",db.rideSetup().let{"${it.mode.title} · ${it.bike}"}){n.open("welcome")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Pin,"路线城市",db.city){city=true}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                if(BuildConfig.MAPBOX_AVAILABLE){
-                    RowItem(Ic.Map,"在线地图",if(db.mapAllowed())"已开启 · Mapbox" else "已关闭 · 仅显示轨迹和位置"){mapAccess=true}
-                    RuleLine(Modifier.padding(horizontal=17.dp))
+                GroupRow(Ic.Appearance,"外观",Appearance.read(db).title){appearance=true}
+                GroupDivider()
+                GroupRow(Ic.Layers,"导航栏样式",if(monochrome)"银灰" else "通透蓝"){glass=true}
+                GroupDivider()
+                Row(Modifier.fillMaxWidth().toggleable(contrast,role=androidx.compose.ui.semantics.Role.Switch){
+                    db.set("contrast",it)
+                }.padding(14.dp,10.dp),verticalAlignment=V){
+                    GroupSymbol(Ic.Badge)
+                    Gap(13)
+                    Column(Modifier.weight(1f)){
+                        Label("户外高对比",16)
+                        Gap(2)
+                        Label("增强对比度并关闭底栏透明效果",13,Muted,lines=2)
+                    }
+                    Gap(7)
+                    Switch(checked=contrast,onCheckedChange=null,colors=SwitchDefaults.colors(
+                        checkedThumbColor=Color.White,checkedTrackColor=Color(0xff28b65c),
+                        uncheckedTrackColor=Soft,uncheckedThumbColor=Color.White,uncheckedBorderColor=Color.Transparent))
                 }
-                val granted=db.flag("gps-consent-v1")
-                RowItem(Ic.Lock,"精确轨迹记录",if(granted)"已同意 · 点此撤回" else "未授权 · 下次记录前单独确认"){
-                    if(granted)revokeGps=true else n.root(Tab.Start)
-                }
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Download,"轨迹备份","自动同步、恢复报告和导出 GPX"){n.open("backup")}
             }
             Gap(16)
             Column(Modifier.fillMaxWidth().panel(19)){
-                RowItem(Ic.Layers,"外观",Appearance.read(db).title){appearance=true}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Map,"导航栏样式",if(monochrome)"银灰" else "通透蓝"){glass=true}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                Row(Modifier.fillMaxWidth().touch{db.toggle("contrast")}.padding(17.dp,12.dp),verticalAlignment=V){
-                    Glyph(Ic.Badge,21);Gap(13)
-                    Column(Modifier.weight(1f)){
-                        Label("户外高对比",15,bold=true);Gap(4)
-                        Label("提高对比度并关闭底栏透明效果",12,Muted,lines=2)
-                    }
-                    Gap(7)
-                    Switch(checked=contrast,onCheckedChange={db.set("contrast",it)},colors=SwitchDefaults.colors(
-                        checkedThumbColor=OnPrimaryFill,checkedTrackColor=PrimaryFill,uncheckedTrackColor=Soft,uncheckedThumbColor=Muted))
+                GroupRow(Ic.Bike,"骑行偏好",db.rideSetup().let{"${it.mode.label} · ${it.bike}"}){n.open("welcome")}
+                GroupDivider()
+                GroupRow(Ic.Pin,"路线城市",db.city){city=true}
+                GroupDivider()
+                if(BuildConfig.MAPBOX_AVAILABLE){
+                    GroupRow(Ic.Map,"在线地图",note=if(db.mapAllowed())"已开启 · Mapbox" else "已关闭 · 仅显示轨迹和位置"){mapAccess=true}
+                    GroupDivider()
                 }
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Download,"版本与更新",releaseDetail()){n.open("updates")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Info,"关于与隐私"){n.open("about")}
+                val granted=db.flag("gps-consent-v1")
+                GroupRow(Ic.Lock,"精确轨迹记录",note=if(granted)"已同意 · 点此撤回" else "未授权 · 下次记录前单独确认"){
+                    if(granted)revokeGps=true else n.root(Tab.Start)
+                }
+                GroupDivider()
+                GroupRow(Ic.Cloud,"轨迹备份",note="自动同步、恢复报告和导出 GPX"){n.open("backup")}
+            }
+            Gap(16)
+            Column(Modifier.fillMaxWidth().panel(19)){
+                GroupRow(Ic.Download,"版本与更新",note=releaseDetail()){n.open("updates")}
+                GroupDivider()
+                GroupRow(Ic.Info,"关于与隐私"){n.open("about")}
             }
             Gap(24)
         }

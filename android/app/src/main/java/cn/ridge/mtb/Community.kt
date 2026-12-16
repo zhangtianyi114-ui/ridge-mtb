@@ -53,7 +53,7 @@ fun Community() {
             Logo()
             Spacer(Modifier.weight(1f))
             RoundIcon(Ic.Search,"搜索路线和旧版草稿"){nav.open("search")}
-            RoundIcon(Ic.Bell,"消息"){nav.open("inbox")}
+            if(!BuildConfig.DEVICE_LAB)RoundIcon(Ic.Bell,"消息"){nav.open("inbox")}
             Box(Modifier.size(44.dp).desc("写动态").touch{nav.open(if(topic.isEmpty())"compose" else "compose/topic-$topic")},contentAlignment=Alignment.Center) {
                 Box(Modifier.size(30.dp).panel(11,PrimaryFill),contentAlignment=Alignment.Center){Glyph(Ic.Plus,19,OnPrimaryFill,stroke=2.8f)}
             }
@@ -64,7 +64,7 @@ fun Community() {
             Row(Modifier.heightIn(min=44.dp).clip(CircleShape).touch("筛选话题"){choosing=true}
                 .padding(horizontal=5.dp),verticalAlignment=V){
                 Crossfade(topic,animationSpec=tween(160),label="当前话题"){key->
-                    Label(key.ifEmpty{"全部动态"},17,Paper,true)
+                    Label(key.ifEmpty{if(BuildConfig.DEVICE_LAB)"示例动态" else "全部动态"},17,Paper,true)
                 }
                 Gap(5);Glyph(Ic.Down,15,Body)
             }

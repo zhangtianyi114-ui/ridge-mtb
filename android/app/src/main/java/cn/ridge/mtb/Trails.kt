@@ -75,20 +75,23 @@ fun TrailList(){
         key(place,order,onlySaved) {
             LazyColumn(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart=22.dp,topEnd=22.dp)),state=n.browse.routeScroll(),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=LocalDockSpace.current+8.dp),
                 verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                item(key="library"){Box(Modifier.fillMaxWidth().panel(20,Moss)){
-                    RowItem(Ic.File,"私人路线与文件导入","GPX / FIT · 收藏、跟骑和偏航提醒"){n.open("library")}
-                }}
-                if(!onlySaved)item(key="online-routes"){RowItem(Ic.Map,"公开路线","查看已审核的骑友路线"){n.open("online/TRAILS")}}
-                if(!onlySaved)item(key="park-routes"){
-                    Row(Modifier.fillMaxWidth().panel(20).touch("查看车场路线与开放情况"){
-                        n.open("online/PARKS")
-                    }.padding(horizontal=15.dp,vertical=13.dp),verticalAlignment=V){
-                        Glyph(Ic.Trail,20,Accent);Gap(10)
-                        Label("车场路线",16,Paper,true,Modifier.weight(1f))
-                        Label("查看开放情况",13,Body);Gap(5);Glyph(Ic.Arrow,15,Body)
+                item(key="library"){
+                    Column(Modifier.fillMaxWidth().panel(19)){
+                        GroupRow(Ic.File,"私人路线与文件导入","GPX / FIT"){n.open("library")}
+                        if(!onlySaved && !BuildConfig.DEVICE_LAB){
+                            GroupDivider()
+                            GroupRow(Ic.Map,"公开路线","已审核"){n.open("online/TRAILS")}
+                            GroupDivider()
+                            GroupRow(Ic.Trail,"车场路线","查看开放情况"){n.open("online/PARKS")}
+                        }
                     }
                 }
-                item {Label("内置示例 · 未实地核验",15,Muted,true)}
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=3.dp),verticalAlignment=V){
+                        Label("示例路线",20,Paper,true,Modifier.weight(1f))
+                        Label("未实地核验",13,Muted)
+                    }
+                }
                 items(rows,key={it.id}){t->
                     Box(Modifier.animateItem(fadeInSpec=null,placementSpec=spring(.86f,535f),fadeOutSpec=tween(110))){
                         TrailCard(t)

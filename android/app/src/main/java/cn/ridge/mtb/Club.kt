@@ -341,7 +341,7 @@ internal fun ClubPage(embedded:Boolean=false,topic:String="",chooseTopic:(String
         }
     }
     LaunchedEffect(active,resumed,revision,loggedOut,topic){
-        if(!active || !resumed || loggedOut)return@LaunchedEffect
+        if(!active || !resumed || loggedOut || (embedded && BuildConfig.DEVICE_LAB))return@LaunchedEffect
         loading=true;failure=""
         try{
             val account=api.signedInAccount()?.id?:throw ClubError(401)
@@ -373,6 +373,11 @@ internal fun ClubPage(embedded:Boolean=false,topic:String="",chooseTopic:(String
         else LazyColumn(Modifier.fillMaxSize(),state=if(loggedOut)guestScroll else scroll,
             contentPadding=PaddingValues(start=16.dp,end=16.dp,top=8.dp,bottom=bottom),
             verticalArrangement=Arrangement.spacedBy(13.dp)){
+            if(embedded && BuildConfig.DEVICE_LAB){
+                // The invite server doesn't expose the social API, even after login.
+                exampleCards(topic,chooseTopic,null)
+                return@LazyColumn
+            }
             if(embedded && loggedOut){
                 exampleCards(topic,chooseTopic){AccountEntry{loggedOut=false;refresh()}}
                 return@LazyColumn
