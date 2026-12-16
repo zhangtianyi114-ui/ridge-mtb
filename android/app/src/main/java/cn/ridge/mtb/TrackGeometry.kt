@@ -11,7 +11,7 @@ import org.xml.sax.helpers.DefaultHandler
 
 // A GPX preview never creates a Ride. Only read track / route geometry,
 // discard metadata, preserve all segment breaks and reject partial bad files.
-internal fun readGpx(stream:InputStream,maxBytes:Int=8*1024*1024,maxPoints:Int=50000):List<Fix> {
+internal fun readGpx(stream:InputStream,maxBytes:Int=8*1024*1024,maxPoints:Int=50000,readActivity:Boolean=false):List<Fix> {
     val bytes=ByteArrayOutputStream()
     val buf=ByteArray(8192)
     while(true) {
@@ -28,6 +28,7 @@ internal fun readGpx(stream:InputStream,maxBytes:Int=8*1024*1024,maxPoints:Int=5
     var move=true
     var pointDepth=-1
     val elevation=StringBuilder()
+    val timestamp=StringBuilder()
     val handler=object:DefaultHandler(){
         override fun startElement(uri:String,local:String,qName:String,attributes:Attributes) {
             val name=local.ifEmpty{qName.substringAfter(':')}
@@ -47,9 +48,12 @@ internal fun readGpx(stream:InputStream,maxBytes:Int=8*1024*1024,maxPoints:Int=5
                 pointDepth=names.size+1
             }
             if(name=="ele" && names.size==pointDepth)elevation.clear()
+            if(name=="time" && names.size==pointDepth)timestamp.clear()
             names.add(name)
         }
         override fun characters(ch:CharArray,start:Int,length:Int) {
+            if(readActivity && names.size==pointDepth+1 && names.lastOrNull()=="time" && timestamp.length<64)
+                timestamp.append(ch,start,minOf(64-timestamp.length,length))
             if(names.size==pointDepth+1 && names.lastOrNull()=="ele" && elevation.length<64){
                 elevation.append(ch,start,minOf(64-elevation.length,length))
             }
@@ -60,6 +64,11 @@ internal fun readGpx(stream:InputStream,maxBytes:Int=8*1024*1024,maxPoints:Int=5
                 // Ignore missing or corrupt optional elevation, keep a valid line.
                 if(elevation.length<64 && height!=null && height in -12000.0..10000.0)
                     points[points.lastIndex]=points.last().copy(altitude=height)
+            }
+            if(readActivity && names.size==pointDepth+1 && names.last()=="time" && names[pointDepth-1]=="trkpt"){
+                val ms=java.time.Instant.parse(timestamp.toString().trim()).toEpochMilli()
+                require(ms in 1 until 4102444800000L && points.last().whenMs==0L)
+                points[points.lastIndex]=points.last().copy(whenMs=ms)
             }
             if(names.size==pointDepth)pointDepth=-1
             names.removeAt(names.lastIndex)

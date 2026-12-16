@@ -21,7 +21,7 @@ enum class RideMode(val label:String, val title:String, val detail:String, val d
 
 data class RideSetup(
     val mode:RideMode=RideMode.FREE, val bike:String="自行车",
-    val auto:Boolean=mode.downhill, val guideRoute:Int?=null
+    val auto:Boolean=mode.downhill, val guideRoute:Int?=null, val privateId:Long?=null
 )
 
 // Kept in the private ride database only. Never include checkpoints in social summaries.

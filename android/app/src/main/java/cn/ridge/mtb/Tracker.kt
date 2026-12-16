@@ -139,6 +139,12 @@ class Tracker(private val app:RidgeApp) {
         val ride=current?:return
         guideCheck=null
         routeAlert=null
+        ride.setup.privateId?.let{id->
+            scope.launch{
+                val path=withContext(disk){db.route(id)?.let(::TrackGeometry)}
+                if(path!=null && current?.id==ride.id && !paused)guideCheck=DeviationCheck(path)
+            }
+        }
         ride.setup.guideRoute?.let{route->
             scope.launch{
                 val path=withContext(Dispatchers.IO){runCatching{app.bundledRoute(route)}.getOrNull()}

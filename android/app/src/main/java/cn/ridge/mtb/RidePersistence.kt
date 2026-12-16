@@ -12,6 +12,7 @@ internal fun Ride.encodeStats():String = JSONObject().apply {
     put("mode",setup.mode.name)
     put("bike",setup.bike)
     put("auto",setup.auto)
+    setup.privateId?.let{put("privateRoute",it)}
     setup.guideRoute?.let{put("guideRoute",it)}
     put("down",descent)
     put("moving",movingMs)
@@ -49,7 +50,7 @@ internal fun Ride.withStats(encoded:String?):Ride {
                 },item.optLong("prior").takeIf{it>0})
         }
         copy(setup=RideSetup(RideMode.parse(o.optString("mode")),o.optString("bike","山地车"),
-                o.optBoolean("auto"),o.optInt("guideRoute",-1).takeIf{id->mappedTrails.any{it.id==id}}),descent=o.optDouble("down",0.0),movingMs=o.optLong("moving"),
+                o.optBoolean("auto"),o.optInt("guideRoute",-1).takeIf{id->mappedTrails.any{it.id==id}},o.optLong("privateRoute").takeIf{it>0}),descent=o.optDouble("down",0.0),movingMs=o.optLong("moving"),
             elapsedMs=o.optLong("elapsed",durationMs),laps=laps,
             hasMetrics=o.optBoolean("metrics",true),
             hasElevation=o.optBoolean("elevation",hasElevation || o.optDouble("down",0.0)>0),

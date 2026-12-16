@@ -112,7 +112,7 @@ fun StartOptions(t:Trail,close:()->Unit) {
 }
 
 @Composable
-internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int?=null):()->Unit {
+internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int?=null,privateId:Long?=null):()->Unit {
     val n=LocalNav.current
     val tracker=n.tracker
     val ctx=LocalContext.current
@@ -133,7 +133,7 @@ internal fun rememberGpsStart(destination:String,dismiss:()->Unit={},routeId:Int
                 if(checking)return@launch
                 checking=true
                 try {
-                    tracker.beginGps(n.store.rideSetup().copy(guideRoute=routeId),{n.top==destination}){
+                    tracker.beginGps(n.store.rideSetup().copy(guideRoute=routeId,privateId=privateId),{n.top==destination}){
                         onStart();n.ride()
                     }
                 } finally { checking=false }
@@ -214,7 +214,10 @@ fun LiveRide() {
     val tr=n.tracker
     val r=tr.current?:return
     val t=trails.getOrNull(r.trail)
-    val guide=mappedGeometry(r.setup.guideRoute)
+    val privateGuide by produceState<TrackGeometry?>(null,r.id){
+        r.setup.privateId?.let { id->value=withContext(Dispatchers.IO){tr.db.route(id)?.let(::TrackGeometry)} }
+    }
+    val guide=privateGuide?:mappedGeometry(r.setup.guideRoute)
     val app=LocalContext.current
     val view=LocalView.current
     var locked by rememberSaveable{mutableStateOf(false)}

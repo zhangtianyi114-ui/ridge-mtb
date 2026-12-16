@@ -71,6 +71,7 @@ fun History(){
     var filter by rememberSaveable{mutableIntStateOf(0)}
     Column {
         Bar("骑行历史",n::back){
+            RoundIcon(Ic.File,"导入 GPX 或 FIT"){n.open("library")}
             Label("轨迹备份",15,Accent,true,Modifier.touch{n.open("backup")}.padding(14.dp))
         }
         Row(Modifier.fillMaxWidth().padding(18.dp,5.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
@@ -192,6 +193,14 @@ fun RideReport(id:Long){
             if(page==0){
             if(!ride.isDemo && ride.fixes>0) {
                 Gap(12)
+                Action("保存为私人路线",Modifier.fillMaxWidth(),Ic.Trail,Soft,Paper,enabled=(points?.size?:0)>=2) {
+                    val path=points?:return@Action
+                    scope.launch {
+                        runCatching{withContext(Dispatchers.IO){tracker.db.storeRoute(ride.name()+" · "+ride.fullDate(),path)}}
+                            .onSuccess{n.open("private/$it")}.onFailure{ctx.hint("路线不完整或设备空间不足")}
+                    }
+                }
+                Gap(10)
                 Action(if(writing)"正在导出…" else "导出 GPX 轨迹",Modifier.fillMaxWidth(),Ic.Download,Soft,Paper,
                     !points.isNullOrEmpty() && !writing){warn=true}
             }
