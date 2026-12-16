@@ -22,7 +22,7 @@ import (
 func TestAndroidLoopback(t *testing.T) {
 	serial := os.Getenv("RIDGE_ANDROID_TEST_SERIAL")
 	if serial == "" {
-		return
+		t.Skip("use RIDGE_ANDROID_TEST_SERIAL with a disposable emulator")
 	}
 	if !regexp.MustCompile("^emulator-[0-9]+$").MatchString(serial) {
 		t.Fatal("disposable emulator required")
@@ -40,7 +40,7 @@ func TestAndroidLoopback(t *testing.T) {
 	if adb("shell", "getprop", "ro.kernel.qemu") != "1" {
 		t.Fatal("requires an emulator")
 	}
-	dsn := os.Getenv("RIDGE_AUTH_TEST_DSN")
+	dsn := os.Getenv("RIDGE_ANDROID_TEST_DSN")
 	if dsn == "" {
 		t.Fatal("use tests/docker.sh")
 	}
@@ -50,7 +50,7 @@ func TestAndroidLoopback(t *testing.T) {
 	}
 	defer db.Close()
 	var isolated bool
-	if db.QueryRow(ctx, "SELECT current_database()='ridge_local' AND current_user='ridge_auth' AND inet_server_addr() IS NULL").Scan(&isolated) != nil || !isolated {
+	if db.QueryRow(ctx, "SELECT current_database()='ridge_android' AND current_user='ridge_auth' AND inet_server_addr() IS NULL").Scan(&isolated) != nil || !isolated {
 		t.Fatal("requires isolated Unix socket")
 	}
 	a := &authAPI{store: store{db, digest("android-only")}, slots: make(chan struct{}, 4)}

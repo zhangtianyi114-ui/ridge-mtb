@@ -26,13 +26,14 @@ for migration in deploy/[0-9][0-9]-*.sql; do
   [[ "$migration" == *rollback* || "$migration" == *bootstrap* ]] && continue
   psql -d ridge -f "$migration"
 done
-for db in ridge_local ridge_safety ridge_dashboard ridge_control ridge_park; do
+for db in ridge_local ridge_safety ridge_dashboard ridge_control ridge_park ridge_android; do
   psql -c "CREATE DATABASE $db TEMPLATE ridge"
 done
 psql -d ridge_local -f tests/fixture.sql
 export PGHOST="$tmp/socket" PGPORT=5432 PGUSER=postgres
 export RIDGE_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable options='-c role=ridge_api'"
 export RIDGE_AUTH_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable options='-c role=ridge_auth'"
+export RIDGE_ANDROID_TEST_DSN="${RIDGE_AUTH_TEST_DSN/ridge_local/ridge_android}"
 export RIDGE_USER_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable"
 export RIDGE_SAFETY_TEST_DSN="${RIDGE_USER_TEST_DSN/ridge_local/ridge_safety}"
 export RIDGE_CONTROL_TEST_DSN="${RIDGE_USER_TEST_DSN/ridge_local/ridge_control}"

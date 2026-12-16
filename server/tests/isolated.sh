@@ -30,12 +30,13 @@ psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/11-account.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/12-park.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/13-reports.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/14-submissions.sql
-for db in ridge_local ridge_safety ridge_dashboard ridge_control ridge_park; do
+for db in ridge_local ridge_safety ridge_dashboard ridge_control ridge_park ridge_android; do
     psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db TEMPLATE ridge"
 done
 psql -X -v ON_ERROR_STOP=1 -d ridge_local -f tests/fixture.sql
 export RIDGE_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable options='-c role=ridge_api'"
 export RIDGE_AUTH_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable options='-c role=ridge_auth'"
+export RIDGE_ANDROID_TEST_DSN="${RIDGE_AUTH_TEST_DSN/ridge_local/ridge_android}"
 export RIDGE_USER_TEST_DSN="host=$PGHOST port=$PGPORT dbname=ridge_local user=$PGUSER sslmode=disable"
 export RIDGE_SAFETY_TEST_DSN="${RIDGE_USER_TEST_DSN/ridge_local/ridge_safety}"
 export RIDGE_CONTROL_TEST_DSN="${RIDGE_USER_TEST_DSN/ridge_local/ridge_control}"
