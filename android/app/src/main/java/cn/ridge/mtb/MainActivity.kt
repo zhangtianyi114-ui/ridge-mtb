@@ -241,6 +241,7 @@ internal fun Page(key:String){
         "map" -> FullMap(trailFor(id.toInt()))
         "live" -> LiveRide()
         "history" -> History()
+        "insights" -> InsightsPage(id.toLongOrNull())
         "library" -> PrivateRoutes()
         "submit" -> RouteSubmissions(id.toLongOrNull())
         "private" -> PrivateRoutePage(id.toLong())

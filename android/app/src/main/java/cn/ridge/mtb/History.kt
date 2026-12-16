@@ -75,11 +75,15 @@ fun History(){
             Label("轨迹备份",15,Accent,true,Modifier.touch{n.open("backup")}.padding(14.dp))
         }
         Row(Modifier.fillMaxWidth().padding(18.dp,5.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            listOf("全部","GPS","模拟试骑").forEachIndexed{i,v->Chip(v,i==filter){filter=i}}
+            listOf("全部","实骑","模拟试骑").forEachIndexed{i,v->Chip(v,i==filter){filter=i}}
         }
         FilterPages(filter){section->
             val rides=n.tracker.history.filter{section==0 || (section==2)==it.isDemo}
             LazyColumn(contentPadding=PaddingValues(bottom=LocalDockSpace.current)) {
+                if(section!=2 && rides.any{!it.isDemo})item{
+                    RowItem(Ic.Badge,"骑行分析","周报、月报与同路线对比"){n.open("insights")}
+                    RuleLine()
+                }
                 if(rides.isEmpty())item{
                     Empty(Ic.Rec,"暂无骑行记录","开始并保存一次骑行，里程和轨迹就会显示在这里。","去记录"){
                         n.root(Tab.Start)
@@ -144,6 +148,7 @@ fun RideReport(id:Long){
             Gap(9)
             if(page==0) {
             ReportMap(ride,points,expanded){expanded=!expanded}
+            if(!ride.isDemo && !example)RowItem(Ic.Badge,"同路线对比","查看用时、均速和分段进步"){n.open("insights/$id")}
             if(!ride.isDemo && ride.fixes>0) {
                 Row(Modifier.fillMaxWidth().touch("查看地图和回放"){n.open("tracks/$id")}
                     .padding(top=14.dp,bottom=4.dp),verticalAlignment=V){

@@ -18,6 +18,11 @@
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:fullBackupContent="false" android:dataExtractionRules="@xml/extract"
         android:supportsRtl="true">
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.insights"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/insights" />
+        </provider>
         <!-- Delay only the map SDK. Lifecycle, Emoji and other startup
              initializers continue to use the shared AndroidX provider. -->
         <provider android:name="androidx.startup.InitializationProvider"

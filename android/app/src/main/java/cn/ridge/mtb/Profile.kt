@@ -69,6 +69,8 @@ fun Profile(){
                 RowItem(Ic.Trail,"骑行偏好",db.rideSetup().let{"${it.mode.title} · ${it.bike}"}){n.open("welcome")}
                 RuleLine(Modifier.padding(horizontal=17.dp))
                 val demos=n.tracker.history.size-list.size
+                RowItem(Ic.Badge,"骑行分析 · Pro","周报、月报、同路线对比 · 免费内测"){n.open("insights")}
+                RuleLine()
                 RowItem(Ic.Clock,"骑行历史",if(demos>0)"骑行 ${list.size} 次，模拟试骑 $demos 次" else "骑行 ${list.size} 次"){n.open("history")}
                 RuleLine(Modifier.padding(horizontal=17.dp))
                 RowItem(Ic.Save,"我的收藏  ·  $saves"){n.open("saved")}
@@ -242,6 +244,8 @@ fun About(){
                 "账号活跃统计" to "成功使用需要登录的在线服务后，RIDGE 按账号和日期统计活跃人数，每个账号每天只计一次。记录保存在${serviceRegion}，保留 35 天。注销账号后会删除相应记录。此项与可选的安装使用统计分开计算。",
                 "个人主页" to "保存后，昵称、头像、主页封面和签名会保存在${serviceRegion}。登录骑友可从动态或评论查看你的主页和已发布动态。手机号、私人骑行记录和草稿不会显示在主页上。",
                 "本机记录和草稿" to "骑行记录、照片和草稿保存在这台手机上。退出或更换账号后，仍能在这台手机上看到。草稿只有在你点「发布」后才会上传。",
+                "路线投稿" to "先在本机裁剪并预览。单独确认后才将公开的坐标、名称、城市、难度和类型提交审核。通过后任何人可以保存，撤回后目录将移除，已保存的副本无法召回。",
+                "骑行分析" to "同路线比对与周期报告只在本机计算。参与三周内测需主动选择，可在分析页面清除本机体验记录。分享卡片不包含坐标。",
                 "轨迹备份" to "手动或经单独同意自动备份，包含轨迹、车型和分趟成绩，保存在${serviceRegion}。只有登录同一账号才能查看、取回或删除备份。删除手机上的记录不会删除备份。",
                 "骑友圈" to "你在骑友圈发布的图文和评论对登录用户可见。发布时点「添加当前位置」才会定位，位置按经纬度 0.1° 网格显示。照片会移除拍摄信息，画面仍可能透露位置。发布前请检查画面、文字和位置。",
                 "车队" to "创建的车队和加入状态随账号同步。队名、地区和简介对登录用户可见。队员名单和约骑详情仅队友可见。队内使用骑友编号。",
