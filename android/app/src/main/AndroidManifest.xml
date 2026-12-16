@@ -12,7 +12,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <application android:name=".RidgeApp"
-        android:label="@string/app_name" android:theme="@style/RidgeTheme"
+        android:label="${ridgeLabel}" android:theme="@style/RidgeTheme"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true" tools:targetApi="33"
         android:allowBackup="false" android:usesCleartextTraffic="false"

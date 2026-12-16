@@ -42,6 +42,7 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'cn.ridge.mtb'
+        manifestPlaceholders = [ridgeLabel: '@string/app_name']
         minSdk 26
         targetSdk 36
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -89,6 +90,7 @@ android {
             }
         }
         [debug, preview].each { variant ->
+            variant.manifestPlaceholders.ridgeLabel = 'RIDGE 内测'
             variant.buildConfigField 'String', 'API_ORIGIN', '"'+labOrigin+'"'
             variant.buildConfigField "boolean", "PREVIEW_WEATHER", "true"
             // The console binds this public identifier to the preview certificate.
