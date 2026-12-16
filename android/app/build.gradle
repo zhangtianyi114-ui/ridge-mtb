@@ -44,6 +44,7 @@ android {
         applicationId 'cn.ridge.mtb'
         minSdk 26
         targetSdk 36
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         versionCode 19
         versionName '0.10.0'
         buildConfigField 'String', 'DISTRIBUTION', '"preview"'
@@ -122,6 +123,8 @@ tasks.configureEach {
     if (name in ['packageRelease','packageReleaseBundle','signReleaseBundle','bundleRelease','assembleRelease']) dependsOn(checkStore)
 }
 dependencies {
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'junit:junit:4.13.2'
     implementation 'androidx.work:work-runtime:2.10.1'
     implementation 'com.garmin:fit:21.223.0'
     testImplementation 'org.json:json:20250107'
