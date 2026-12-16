@@ -31,7 +31,7 @@ private tailrec fun Context.hostActivity(): ComponentActivity? = when (this) {
 // response is being encrypted to disk.
 internal val accountLock = Mutex()
 private enum class Work(val label: String) {
-    Send("正在发送验证码"), Restore("正在确认登录状态"), Open("正在验证本机号码"), Verify("正在登录"), Exit("正在退出")
+    Invite("正在登录内测账号"), Send("正在发送验证码"), Restore("正在确认登录状态"), Open("正在验证本机号码"), Verify("正在登录"), Exit("正在退出")
 }
 
 private const val SMS_NOTICE =
@@ -123,7 +123,7 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
     val carrier=remember{ BuildConfig.FUSION_SCHEME.isNotEmpty() && supportsFusion() }
     var loading by remember { mutableStateOf(false) }
     LaunchedEffect(show,retry,status.account==null,status.pendingLogout) {
-        if(show && status.account==null && !status.pendingLogout) {
+        if(!BuildConfig.DEVICE_LAB && show && status.account==null && !status.pendingLogout) {
             loading=true
             message=null
             try {
@@ -150,7 +150,8 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
         val submittedCode=code
         val flow=challenge
         val completingLogout=task==Work.Exit || (task==Work.Restore && status.pendingLogout)
-        if(task in setOf(Work.Open, Work.Send, Work.Verify) && !accepted)return
+        if(task in setOf(Work.Open, Work.Send, Work.Verify, Work.Invite) && !accepted)return
+        if(task==Work.Invite && (!BuildConfig.DEVICE_LAB || !validInvite(submittedCode)))return
         if(task==Work.Send && (!validPhone(phone) || (flow?.waitSeconds(android.os.SystemClock.elapsedRealtime())?:0)>0))return
         if(task==Work.Verify && (flow==null || flow.phone!=submittedPhone))return
         work = task
@@ -159,6 +160,9 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
             try {
                 status = accountLock.withLock {
                     when (task) {
+                        Work.Invite -> withContext(NonCancellable+Dispatchers.IO) {
+                            repo.signInWithInvite(submittedCode)
+                        }
                         Work.Send -> {
                             val issued=withContext(Dispatchers.IO){repo.sendCode(submittedPhone)}
                             if(show && submittedPhone==phone){challenge=issued;code=""}
@@ -175,7 +179,7 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
                     }
                 }
                 if (task == Work.Exit && status.account == null) onSignedOut?.invoke()
-                if (task == Work.Open || task == Work.Verify) {
+                if (task == Work.Open || task == Work.Verify || task == Work.Invite) {
                     val acceptedResult=show
                     clearInputs()
                     show = false
@@ -220,9 +224,9 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
         work != null -> work!!.label
         status.pendingLogout -> "退出待确认"
         status.expired -> "重新登录"
-        account == null -> "登录"
+        account == null -> if(BuildConfig.DEVICE_LAB)"内测登录" else "登录"
         status.offline -> "待确认 · " + account.lastFour
-        else -> "尾号 " + account.lastFour
+        else -> (if(BuildConfig.DEVICE_LAB)"内测 " else "尾号 ") + account.lastFour
     }, account == null && work == null && !status.pendingLogout) {
         if (work == null) {
             clearInputs()
@@ -249,7 +253,9 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
                 Action("重试", Modifier.fillMaxWidth(), enabled = work == null) { perform(Work.Restore) }
             } else if (account == null) {
                 val available=methods
-                if (loading || available==null && message==null){
+                if (BuildConfig.DEVICE_LAB) {
+                    InviteForm(code,{code=it;message=null},work==null,accepted,{accepted=it}) { perform(Work.Invite) }
+                } else if (loading || available==null && message==null){
                     Row(Modifier.fillMaxWidth().height(68.dp),verticalAlignment=V) {
                         CircularProgressIndicator(Modifier.size(18.dp),color=Accent,strokeWidth=2.dp)
                         Gap(12);Label("正在获取登录方式",14,Body)
@@ -293,12 +299,12 @@ private fun AccountPrompt(onClose:(()->Unit)?=null,onSignedOut:(()->Unit)?=null,
                 }
                 Gap(8)
                 Action("暂不登录",Modifier.fillMaxWidth(),bg=Near,tint=Body,
-                    enabled=work!=Work.Verify && work!=Work.Send,height=44,textSize=14,action=::close)
+                    enabled=work!=Work.Verify && work!=Work.Send && work!=Work.Invite,height=44,textSize=14,action=::close)
             } else {
                 Row(verticalAlignment = V) {
                     Glyph(Ic.Badge, 23, Accent)
                     Gap(10)
-                    Label("手机尾号 " + account.lastFour, 21, bold = true)
+                    Label((if(BuildConfig.DEVICE_LAB)"内测账号 " else "手机尾号 ") + account.lastFour, 21, bold = true)
                 }
                 Gap(8)
                 if (status.offline) {
@@ -338,7 +344,7 @@ private fun loginMessage(e: Exception,task: Work,methods: LoginMethods?): String
     LoginIssue.Reason.DAILY -> "过去 24 小时内验证码请求已达上限。" +
         if(methods?.fusion==true)"可尝试本机号码一键登录。" else "请稍后再试。"
     LoginIssue.Reason.EXHAUSTED -> "验证次数已用完，请重新获取验证码。"
-    LoginIssue.Reason.REJECTED -> "未能验证手机号，请重试。"
+    LoginIssue.Reason.REJECTED -> if(task==Work.Invite)"内测码无效，请核对后重试。" else "未能验证手机号，请重试。"
     LoginIssue.Reason.THROTTLED -> "操作过于频繁，请稍后再试。"
     LoginIssue.Reason.CLOSED -> "这种登录方式暂不可用。"
     LoginIssue.Reason.NOT_READY -> "暂时无法登录，请稍后再试。"

@@ -29,6 +29,11 @@ class AccountRepositoryTest {
             calls++
             failure?.let { throw it }
         }
+        override fun invite(code: String): LoginSession {
+            check()
+            assertTrue(validInvite(code))
+            return session
+        }
         override fun methods()=LoginMethods(fusion=true,sms=true)
         override fun sms(phone: String): SmsChallenge {
             check()
@@ -61,6 +66,22 @@ class AccountRepositoryTest {
         }
     }
     private val repo = AccountRepository(vault, remote) { now }
+
+    @Test fun inviteRequiresFullCodeAndHonorsPendingLogout() {
+        val code=cleanInvite(" abcd-2345 efgh-6789 jkmn-pqrs ")
+        assertTrue(validInvite(code))
+        assertFalse(validInvite(code.dropLast(1)+"0"))
+        assertThrows(LoginIssue::class.java){repo.signInWithInvite("123456")}
+        assertEquals(0,remote.calls)
+        assertEquals(profile,repo.signInWithInvite(code).account)
+        remote.failure=IOException()
+        assertTrue(repo.logout().pendingLogout)
+        assertThrows(LoginIssue::class.java){repo.signInWithInvite(code)}
+        assertTrue(vault.read()!!.pendingLogout)
+        remote.failure=null
+        assertEquals(profile,repo.signInWithInvite(code).account)
+        assertFalse(vault.read()!!.pendingLogout)
+    }
 
     @Test fun guestDoesNotContactProvider() {
         assertEquals(AccountStatus(), repo.restore())

@@ -16,6 +16,8 @@ internal data class Account(val id: UUID, val lastFour: String, val expiresAt: I
 internal class LoginSession(val account: Account, val token: String, val pendingLogout: Boolean = false) {
     init { require(isOpaqueToken(token)) }
 }
+internal fun cleanInvite(value: String) = value.filterNot { it.isWhitespace() || it == '-' }.uppercase(java.util.Locale.ROOT)
+internal fun validInvite(code: String) = code.matches(Regex("[2-9A-HJ-NP-Z]{24}"))
 internal fun isOpaqueToken(value: String) = value.matches(Regex("[A-Za-z0-9_-]{43}"))
 internal data class AccountStatus(
     val account: Account? = null,
@@ -25,6 +27,7 @@ internal data class AccountStatus(
 )
 
 internal interface AccountRemote {
+    fun invite(code: String): LoginSession = throw LoginIssue(LoginIssue.Reason.UNSUPPORTED)
     fun methods(): LoginMethods
     fun sms(phone: String): SmsChallenge
     fun verifySms(challenge: SmsChallenge, code: String): LoginSession
@@ -46,6 +49,13 @@ internal class AccountRepository(
     private val now: () -> Instant = Instant::now
 ) {
     fun methods() = remote.methods()
+
+    fun signInWithInvite(code: String): AccountStatus {
+        if (!validInvite(code)) throw LoginIssue(LoginIssue.Reason.REJECTED)
+        if (vault.read()?.pendingLogout == true && restore().pendingLogout)
+            throw LoginIssue(LoginIssue.Reason.NETWORK)
+        return save(remote.invite(code))
+    }
 
     fun sendCode(phone: String): SmsChallenge {
         require(validPhone(phone))

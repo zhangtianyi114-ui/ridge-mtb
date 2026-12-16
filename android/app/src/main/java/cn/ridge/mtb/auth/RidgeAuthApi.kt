@@ -12,6 +12,12 @@ import javax.net.ssl.HttpsURLConnection
 internal class RidgeAuthApi : AccountRemote {
     private val base = "$serviceOrigin/v1/auth/"
 
+    override fun invite(code: String): LoginSession = parse {
+        check(BuildConfig.DEVICE_LAB && validInvite(code))
+        val json = request("invite", payload = JSONObject().put("code", code))
+        LoginSession(account(json.getJSONObject("account")), json.getString("sessionToken"))
+    }
+
     override fun methods() = parse {
         val json=request("options")
         LoginMethods(json.getBoolean("fusion"),json.getBoolean("sms"))

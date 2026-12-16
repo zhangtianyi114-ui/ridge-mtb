@@ -23,6 +23,11 @@ def legacyOrigin = 'https://trails.maplezhang.top'
         new URI(origin).host == 'trails.maplezhang.top') throw new GradleException('Expected a separate HTTPS origin')
 }
 if (chinaOrigin && new URI(labOrigin).host == new URI(chinaOrigin).host) throw new GradleException('Test and production must be separate')
+// The shared TLS hostname is permitted only with this immutable sandbox mount.
+// Generic test origins above still reject the production hostname or any path.
+def deviceLab = external('RIDGE_DEVICE_LAB') == 'true'
+if (deviceLab && external('RIDGE_TEST_ORIGIN')) throw new GradleException('Do not override the device lab endpoint')
+if (deviceLab) labOrigin = legacyOrigin + '/ridge-lab'
 def productionToken = external('RIDGE_STORE_MAPBOX_PUBLIC_TOKEN')
 def productionScheme = external('RIDGE_STORE_FUSION_SCHEME')
 def weatherLicensed = external('RIDGE_WEATHER_LICENSED') == 'true'
@@ -46,8 +51,9 @@ android {
         minSdk 26
         targetSdk 36
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        versionCode 20
-        versionName '0.11.0'
+        versionCode 21
+        versionName '0.11.1'
+        buildConfigField 'boolean', 'DEVICE_LAB', 'false'
         buildConfigField 'String', 'DISTRIBUTION', '"preview"'
         buildConfigField "boolean", "MAPBOX_AVAILABLE", "false"
         // Free Open-Meteo is for this private, non-commercial preview only.
@@ -90,11 +96,13 @@ android {
             }
         }
         [debug, preview].each { variant ->
-            variant.manifestPlaceholders.ridgeLabel = 'RIDGE 内测'
+            if (deviceLab) variant.applicationIdSuffix = '.lab.net'
+            variant.manifestPlaceholders.ridgeLabel = deviceLab ? 'RIDGE 联网内测' : 'RIDGE 内测'
+            variant.buildConfigField 'boolean', 'DEVICE_LAB', deviceLab.toString()
             variant.buildConfigField 'String', 'API_ORIGIN', '"'+labOrigin+'"'
             variant.buildConfigField "boolean", "PREVIEW_WEATHER", "true"
             // The console binds this public identifier to the preview certificate.
-            variant.buildConfigField 'String', 'FUSION_SCHEME', '"FA000000009859002056"'
+            variant.buildConfigField 'String', 'FUSION_SCHEME', deviceLab ? '""' : '"FA000000009859002056"'
             if (mapboxPublicToken) {
                 if (!(mapboxPublicToken ==~ /pk[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+/)) {
                     throw new GradleException('MAPBOX_PUBLIC_TOKEN must be a public pk. token')

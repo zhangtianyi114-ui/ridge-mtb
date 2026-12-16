@@ -42,6 +42,9 @@ fun Profile(){
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
             RiderIdentity(n.atRoot && n.tab==Tab.Me)
+            if(BuildConfig.DEVICE_LAB) {
+                Action("测试上传与恢复",Modifier.fillMaxWidth(),Ic.Download){n.open("backup")}
+            }
             AppNotice()
             Gap(14)
             Box(Modifier.fillMaxWidth().panel(22)){
@@ -78,8 +81,7 @@ fun Profile(){
                 RowItem(Ic.Edit,"草稿箱","继续编辑未发布的动态和旧版图文"){n.open("drafts")}
                 if(following>0)RowItem(Ic.Team,"关注的骑友  ·  $following"){n.open("following")}
             }
-            Gap(16)
-            Column(Modifier.fillMaxWidth().panel(19)){
+            if(!BuildConfig.DEVICE_LAB) Column(Modifier.fillMaxWidth().padding(top=16.dp).panel(19)){
                 RowItem(Ic.Me,"个人主页","查看资料和已发布的动态"){n.open("profile/0")}
                 RuleLine(Modifier.padding(horizontal=17.dp))
                 RowItem(Ic.Edit,"编辑个人资料","修改头像、封面、昵称和签名"){n.open("editProfile")}
@@ -135,12 +137,14 @@ internal fun RiderSettings(){
             Gap(6)
             Column(Modifier.fillMaxWidth().panel(19)){
                 Box(Modifier.padding(horizontal=16.dp,vertical=9.dp)){RiderIdentity(n.top=="settings")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Edit,"编辑个人资料","更换头像、主页封面、昵称和签名"){n.open("editProfile")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                RowItem(Ic.Me,"查看我的主页"){n.open("profile/0")}
-                RuleLine(Modifier.padding(horizontal=17.dp))
-                SafetySettingsRow()
+                if(!BuildConfig.DEVICE_LAB) {
+                    RuleLine(Modifier.padding(horizontal=17.dp))
+                    RowItem(Ic.Edit,"编辑个人资料","更换头像、主页封面、昵称和签名"){n.open("editProfile")}
+                    RuleLine(Modifier.padding(horizontal=17.dp))
+                    RowItem(Ic.Me,"查看我的主页"){n.open("profile/0")}
+                    RuleLine(Modifier.padding(horizontal=17.dp))
+                    SafetySettingsRow()
+                }
             }
             Gap(16)
             Column(Modifier.fillMaxWidth().panel(19)){

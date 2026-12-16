@@ -66,6 +66,20 @@ class DeliveryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             cd.update_fields(lab, url="https://trails.maplezhang.top/releases/ridge-20.apk")
 
+    def test_network_preview_requires_pinned_path_and_distinct_package(self):
+        manifest, config, sig = sample(code=21, name="0.11.1")
+        package = cd.PACKAGE + ".lab.net"
+        manifest = manifest.replace(cd.PACKAGE, package)
+        config = config.replace(cd.PACKAGE, package).replace("FA123456789", "")
+        config += '\n.field public static final DEVICE_LAB:Z = true'
+        config += '\n.field public static final API_ORIGIN:Ljava/lang/String; = "https://trails.maplezhang.top/ridge-lab"'
+        lab = cd.metadata(manifest, config, sig, False)
+        self.assertEqual(cd.update_fields(lab)["url"], "")
+        for altered in (config.replace("/ridge-lab", ""), config.replace("preview", "play"),
+                        config.replace("DEVICE_LAB:Z = true", "DEVICE_LAB:Z = false")):
+            with self.assertRaises(ValueError):
+                cd.metadata(manifest, altered, sig, False)
+
     def test_previous_without_channel(self):
         m, cfg, sig = sample(code=16, name="0.7.0")
         cfg = "\n".join(row for row in cfg.splitlines() if "DISTRIBUTION" not in row)

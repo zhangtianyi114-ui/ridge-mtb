@@ -112,6 +112,11 @@ def metadata(manifest, config, verified, previous):
         channel = "preview"
     require(channel in CHANNELS, "无法从 APK 确定发布渠道")
     expected = PACKAGE + ".lab" if channel == "preview" and code >= 18 else PACKAGE
+    if fields.get("DEVICE_LAB") == "true":
+        require(channel == "preview" and code >= 21 and
+                fields.get("API_ORIGIN") == "https://trails.maplezhang.top/ridge-lab" and
+                not fields.get("FUSION_SCHEME"), "联网内测包的渠道、隔离路径或登录方式不符")
+        expected = PACKAGE + ".lab.net"
     require(package == expected, f"当前渠道应使用包名 {expected}")
     require(build == ("preview" if channel == "preview" else "release"), "渠道与构建类型不符")
     debug = cert == PREVIEW_CERT or "android debug" in dn.lower()
@@ -219,7 +224,7 @@ def update_fields(item, minimum=0, notes="", url=None):
     require(0 <= minimum <= code, "最低建议版本号必须为 0 到当前版本号之间的整数")
     require(len(notes) <= 600 and not INVALID.search(notes), "更新说明超过 600 字或含无效字符")
     preview = f"https://trails.maplezhang.top/releases/ridge-{code}.apk"
-    if item.get("package") == PACKAGE + ".lab":
+    if item.get("package") in (PACKAGE + ".lab", PACKAGE + ".lab.net"):
         require(not url and minimum == 0, "隔离内测包不发布到原预览更新地址")
         url = ""
     if url is None:
@@ -260,7 +265,7 @@ def format_report(result):
                   f"版本号  {update['code']}", f"最低建议版本号  {update['minimum']}",
                   "更新地址  " + (update["url"] or "留空，更新提醒关闭"),
                   "更新说明  " + (update["notes"] or "尚未填写")])
-    if item["package"] == PACKAGE + ".lab":
+    if item["package"] in (PACKAGE + ".lab", PACKAGE + ".lab.net"):
         lines.append("内测包与正式包相互隔离，不能作为旧版本的覆盖更新。")
     elif item["channel"] == "preview":
         lines.append("如需发布提醒，先核对已上传的同名 APK 文件及其 SHA-256。后台会检查文件存在且非空。")

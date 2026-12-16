@@ -57,6 +57,17 @@ internal fun RiderByline(id:Long,name:String,avatar:String,mine:Boolean,mod:Modi
 @Composable
 internal fun RiderIdentity(active:Boolean){
     val nav=LocalNav.current
+    if (BuildConfig.DEVICE_LAB) {
+        Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=V) {
+            Column(Modifier.weight(1f)) {
+                Label("联网内测",19,bold=true)
+                Gap(4)
+                Label("新加坡隔离环境 · 仅模拟数据",13,Muted,lines=2)
+            }
+            AccountEntry()
+        }
+        return
+    }
     val api=remember{RiderProfileApi(nav.app)}
     var revision by remember{mutableIntStateOf(0)}
     var user by remember{mutableStateOf<RiderDetails?>(null)}
