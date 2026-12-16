@@ -36,6 +36,7 @@ internal fun RideBackupPage() {
     var loggedOut by remember { mutableStateOf(false) }
     var enable by remember { mutableStateOf(false) }
     var recover by remember { mutableStateOf<List<BackupEntry>?>(null) }
+    var restoring by remember { mutableStateOf("") }
     var automatic by remember { mutableStateOf(false) }
     var fetched by remember { mutableStateOf(false) }
     val revision by syncRevision.collectAsState()
@@ -110,6 +111,7 @@ internal fun RideBackupPage() {
                 Label("刷新", 15, Accent, true, Modifier.touch { refresh() }.padding(12.dp))
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+        if(restoring.isNotEmpty())Label(restoring,14,Accent,mod=Modifier.padding(16.dp,8.dp))
         if (problem.isNotEmpty()) TextBlock(problem, Sunny, 14, Modifier.padding(18.dp, 10.dp))
         val owner = account
         if (loggedOut) {
@@ -211,20 +213,15 @@ internal fun RideBackupPage() {
             Confirm("恢复 ${selected.size} 份骑行报告？","报告将保存在这台设备，退出账号后仍可查看。跳过已有记录，遇到冲突不覆盖。","恢复",{recover=null}){
                 recover=null
                 begin {
-                    var added=0
-                    var failed=0
-                    try {
-                        for(item in selected){
-                            try{if(api.restore(owner.id,item,nav.tracker.db)) added++}
-                            catch(e:CancellationException){throw e}
-                            catch(e:Exception){
-                                if(e is BackupFailure && e.status==401)throw e
-                                failed++
-                            }
-                        }
-                    } finally { nav.tracker.reloadHistory() }
-                    ctx.hint("新增 $added 条，已存在 ${selected.size-added-failed} 条，失败 $failed 条")
-                    if(failed>0)problem="部分报告未能恢复，请检查网络或同一时间的本机记录后重试。"
+                    restoring="正在恢复 0 / ${selected.size}"
+                    val count=try{
+                        api.restoreReports(owner.id,selected,nav.tracker.db){done->restoring="正在恢复 $done / ${selected.size}"}
+                    }finally{
+                        restoring=""
+                        nav.tracker.reloadHistory()
+                    }
+                    ctx.hint("新增 ${count.added} 条，已存在 ${count.existing} 条，失败 ${count.failed} 条")
+                    if(count.failed>0)problem="部分报告未能恢复，请检查网络或同一时间的本机记录后重试。"
                 }
             }
         }

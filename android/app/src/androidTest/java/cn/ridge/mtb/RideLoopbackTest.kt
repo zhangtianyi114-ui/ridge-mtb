@@ -42,7 +42,8 @@ class RideLoopbackTest {
         val tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply{init(store)}
         val original=HttpsURLConnection.getDefaultSSLSocketFactory()
         val start=1762234500000L
-        check(start !in db.links() && start+1 !in db.links())
+        val later=start+86400000L
+        check(listOf(start,start+1,later).none{it in db.links()})
         val points=List(31){i->Fix(30.0+i*.0002,120.0,100.0-i,4f,start+i*4000,start+i*4000,startSegment=i==0)}
         val ride=importTrack(points,"gpx").ride!!.copy(setup=RideSetup(RideMode.DH,"山地车"),
             laps=listOf(Lap(0,120000,0.0,665.0,30.0,20.0,true,true)),photo="local-only.jpg")
@@ -71,7 +72,6 @@ class RideLoopbackTest {
                 RideSync.allow(app,owner)
                 val g=checkNotNull(RideSync.capture(app)?.generation)
                 try{
-
                     withTimeout(12000){while(networks.activeNetwork!=null)delay(300)}
                     for(p in points)db.commit(ride,p,owner=owner.toString(),generation=g)
                     db.commit(ride,finished=true,owner=owner.toString(),generation=g)
@@ -101,6 +101,17 @@ class RideLoopbackTest {
                 val restored=db.saved().single{it.id==start}
                 check(restored.photo.isBlank() && restored.laps==ride.laps && restored.setup==ride.setup)
                 check(restored.durationMs==ride.durationMs && restored.ascent==ride.ascent && db.points(start).size==31)
+                val imported=ride.copy(id=later,photo="",setup=RideSetup(RideMode.ROAD,"公路车"))
+                check(db.saveExternal(imported,points.map{it.copy(whenMs=it.whenMs+86400000L)},"fit"))
+                check(db.links().getValue(later).owner==null && db.links().getValue(later).state==SyncState.LOCAL)
+                val another=api.uploadConfirmed(owner,db,imported)
+                val all=api.list().second
+                check(all.size==2)
+                db.remove(start);db.remove(later)
+                check(api.restoreReports(owner,all,db)==RestoreCount(2,0,0))
+                check(api.restoreReports(owner,all,db)==RestoreCount(0,2,0))
+                check(db.saved().single{it.id==later}.setup==imported.setup)
+                api.deleteConfirmed(owner,another)
                 val queued=ride.copy(id=start+1)
                 db.commit(queued,finished=true,owner=owner.toString(),generation=g)
                 vault.write(session("second"))
@@ -132,7 +143,7 @@ class RideLoopbackTest {
             }
         } finally {
             vault.clear()
-            db.remove(start);db.remove(start+1)
+            db.remove(start);db.remove(start+1);db.remove(later)
             HttpsURLConnection.setDefaultSSLSocketFactory(original)
         }
     }

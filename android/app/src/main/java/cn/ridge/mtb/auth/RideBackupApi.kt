@@ -13,6 +13,8 @@ import org.json.JSONObject
 
 internal class BackupFailure(val status: Int, val featurePaused: Boolean = false) : IOException()
 
+internal data class RestoreCount(val added:Int,val existing:Int,val failed:Int)
+
 internal class RideBackupApi(private val context: Context) {
     private val vault = SessionVault(context.applicationContext)
 
@@ -21,7 +23,7 @@ internal class RideBackupApi(private val context: Context) {
             (owner == null || owner == it.account.id) } ?: throw BackupFailure(401)
     }
 
-    private suspend fun send(owner: UUID, body: JSONObject): JSONObject {
+    private suspend fun send(owner: UUID, body: JSONObject, autoGeneration:String?=null): JSONObject {
         val bytes = body.toString().toByteArray()
         val session = session(owner)
         currentCoroutineContext().ensureActive()
@@ -37,7 +39,17 @@ internal class RideBackupApi(private val context: Context) {
             conn.setRequestProperty("Authorization", "Bearer " + session.token)
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setFixedLengthStreamingMode(bytes.size)
-            conn.outputStream.use { it.write(bytes) }
+            conn.outputStream.use { out ->
+                var offset=0
+                while(offset<bytes.size){
+                    currentCoroutineContext().ensureActive()
+                    if(autoGeneration!=null && autoGeneration!=RideSync.generation(context,owner.toString()))
+                        throw BackupFailure(403)
+                    val n=minOf(bytes.size-offset,65536)
+                    out.write(bytes,offset,n)
+                    offset+=n
+                }
+            }
             val status = conn.responseCode
             if (status != 200) {
                 val paused = status == 503 && runCatching {
@@ -98,7 +110,7 @@ internal class RideBackupApi(private val context: Context) {
         if(automatic && !link.canSend(RideSync.capture(context)))throw BackupFailure(403)
         val row = info(send(owner, JSONObject().put("action", "put").put("confirmed", true)
             .put("recordId",link.key).put("report",Base64.getEncoder().encodeToString(report))
-            .put("reportSha256",backupSHA256(report)).put("packet", Base64.getEncoder().encodeToString(packet)).put("sha256", checksum)))
+            .put("reportSha256",backupSHA256(report)).put("packet", Base64.getEncoder().encodeToString(packet)).put("sha256", checksum),if(automatic)link.generation else null))
         if (row.sha256 != checksum || row.startMs != ride.id || row.samples != ride.fixes) throw BackupFailure(502)
         if(row.reportHash!=backupSHA256(report))throw BackupFailure(502)
         db.markSynced(ride.id,owner,row)
@@ -123,6 +135,21 @@ internal class RideBackupApi(private val context: Context) {
             if(!login.canOwnRide(Instant.now()) || login?.account?.id!=owner)throw BackupFailure(401)
             db.saveExternal(ride,points,"cloud",owner,item)
         }
+    }
+
+    suspend fun restoreReports(owner:UUID,selected:List<BackupEntry>,db:Journal,progress:(Int)->Unit={}):RestoreCount {
+        var added=0
+        var failed=0
+        selected.forEachIndexed{i,item->
+            try{if(restore(owner,item,db))added++}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                if(e is BackupFailure && e.status==401)throw e
+                failed++
+            }
+            progress(i+1)
+        }
+        return RestoreCount(added,selected.size-added-failed,failed)
     }
 
     suspend fun deleteConfirmed(owner: UUID, item: BackupEntry) = withContext(Dispatchers.IO) {
