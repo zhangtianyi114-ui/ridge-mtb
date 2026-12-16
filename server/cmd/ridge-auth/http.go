@@ -124,7 +124,7 @@ func (a *authAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	expected := "POST"
 	switch r.URL.Path {
-	case startPath, verifyPath, logoutPath, sendPath, checkPath, clubPath, teamsPath, backupPath, photoPath, profilePath, pulsePath, closeAccountPath, blocksPath:
+	case startPath, verifyPath, logoutPath, sendPath, checkPath, clubPath, teamsPath, backupPath, reportPath, photoPath, profilePath, pulsePath, closeAccountPath, blocksPath:
 	case mePath, checkWeatherPath, optionsPath, configPrefix + "preview", configPrefix + "china", configPrefix + "play", closePagePath:
 		expected = "GET"
 	default:
@@ -150,7 +150,7 @@ func (a *authAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, unavailable)
 		return
 	}
-	if r.URL.Path != pulsePath && r.URL.Path != closeAccountPath && r.URL.Path != blocksPath && r.URL.Path != profilePath && r.URL.Path != photoPath && r.URL.Path != backupPath && r.URL.Path != teamsPath && r.URL.Path != clubPath && r.URL.Path != verifyPath && r.URL.Path != sendPath && r.URL.Path != checkPath && (r.ContentLength != 0 || len(r.TransferEncoding) != 0) {
+	if r.URL.Path != pulsePath && r.URL.Path != closeAccountPath && r.URL.Path != blocksPath && r.URL.Path != profilePath && r.URL.Path != photoPath && r.URL.Path != backupPath && r.URL.Path != reportPath && r.URL.Path != teamsPath && r.URL.Path != clubPath && r.URL.Path != verifyPath && r.URL.Path != sendPath && r.URL.Path != checkPath && (r.ContentLength != 0 || len(r.TransferEncoding) != 0) {
 		problem(w, 400, "unexpected_body")
 		return
 	}
@@ -177,7 +177,7 @@ func (a *authAPI) dispatch(w http.ResponseWriter, r *http.Request) {
 		a.profile(w, r.WithContext(ctx))
 	case photoPath:
 		a.photo(w, r.WithContext(ctx))
-	case backupPath:
+	case backupPath, reportPath:
 		a.backup(w, r.WithContext(ctx))
 	case teamsPath:
 		a.teams(w, r.WithContext(ctx))

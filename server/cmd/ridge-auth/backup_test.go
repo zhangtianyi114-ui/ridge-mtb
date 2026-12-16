@@ -167,3 +167,77 @@ func TestBackupPrivateRoundtrip(t *testing.T) {
 	}
 	post(one, backupRequest{Action: "list"}, 401, nil)
 }
+
+func reportFixture() backupRequest {
+	b := backupFixture(1760000000000, 4)
+	b.RecordID = "88888888-8888-4888-8888-888888888888"
+	b.Report = []byte(`{"duration":3100,"ascent":0,"top":12.2,"stats":{"mode":"ROAD","bike":"公路车","metrics":true,"moving":3000,"elapsed":5000,"laps":[{"from":0,"to":3100,"a":0,"b":12.5,"path":[]}]}}`)
+	b.ReportHash = reportSum(b.Report)
+	return b
+}
+func TestReportWire(t *testing.T) {
+	b := reportFixture()
+	if !validReport(b) {
+		t.Fatal("valid")
+	}
+	b.ReportHash = "incorrect"
+	if validReport(b) {
+		t.Fatal("bad checksum")
+	}
+	b = reportFixture()
+	b.Report = bytes.Replace(b.Report, []byte(`"bike"`), []byte(`"photo":"private.jpg","bike"`), 1)
+	b.ReportHash = reportSum(b.Report)
+	if validReport(b) {
+		t.Fatal("unexpected field")
+	}
+}
+func TestReportRoundTrip(t *testing.T) {
+	dsn := os.Getenv("RIDGE_AUTH_TEST_DSN")
+	if dsn == "" {
+		t.Skip("isolated database only")
+	}
+	db, err := openDatabase(t.Context(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a := &authAPI{store: store{db, digest("report-test")}, slots: make(chan struct{}, 3)}
+	login := func(phone string) string {
+		l, e := a.store.login(t.Context(), phone)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return l.Token
+	}
+	me, other := login("13900007309"), login("13900007310")
+	post := func(user, path string, b backupRequest, status int, dst any) {
+		raw, _ := json.Marshal(b)
+		check(t, req(a, "POST", path, user, string(raw)), status, dst)
+	}
+	b := reportFixture()
+	var old, saved, retry backupInfo
+	post(me, backupPath, b, 400, nil)
+	post(me, backupPath, backupFixture(1760000000000, 4), 200, &old)
+	post(me, reportPath, b, 200, &saved)
+	post(me, reportPath, b, 200, &retry)
+	if old.ID != saved.ID || saved != retry || saved.ReportHash != b.ReportHash {
+		t.Fatal("upgrade or retry changed report")
+	}
+	var page struct{ Items []backupInfo }
+	post(me, reportPath, backupRequest{Action: "list"}, 200, &page)
+	if len(page.Items) != 1 || page.Items[0] != saved {
+		t.Fatal("list")
+	}
+	get := backupRequest{ID: saved.ID, Action: "get"}
+	var got backupRequest
+	post(other, reportPath, get, 404, nil)
+	post(me, reportPath, get, 200, &got)
+	if !bytes.Equal(got.Report, b.Report) || !bytes.Equal(got.Packet, b.Packet) {
+		t.Fatal("restore")
+	}
+	b.Packet[27]++
+	b.Checksum = reportSum(b.Packet)
+	post(me, reportPath, b, 409, nil)
+	post(me, reportPath, backupRequest{ID: saved.ID, Action: "delete", Consent: true}, 200, nil)
+	post(me, reportPath, get, 404, nil)
+}

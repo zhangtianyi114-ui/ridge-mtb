@@ -26,21 +26,35 @@ const (
 // tracks, checksums, or coordinates are included in logs or error messages.
 var backupSlots = make(chan struct{}, 2)
 var backupQuota = errors.New("backup quota")
+var backupConflict = errors.New("record conflict")
+
+func reportSum(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
 var backupMalformed = errors.New("malformed track")
 
 type backupRequest struct {
-	Action   string `json:"action"`
-	ID       string `json:"id,omitempty"`
-	Packet   []byte `json:"packet,omitempty"`
-	Checksum string `json:"sha256,omitempty"`
-	Consent  bool   `json:"confirmed,omitempty"`
+	v2         bool
+	RecordID   string `json:"recordId,omitempty"`
+	Report     []byte `json:"report,omitempty"`
+	ReportHash string `json:"reportSha256,omitempty"`
+	Action     string `json:"action"`
+	ID         string `json:"id,omitempty"`
+	Packet     []byte `json:"packet,omitempty"`
+	Checksum   string `json:"sha256,omitempty"`
+	Consent    bool   `json:"confirmed,omitempty"`
 }
 type backupInfo struct {
-	ID       string `json:"id"`
-	Started  int64  `json:"startMs"`
-	Distance int64  `json:"distanceMm"`
-	Samples  int    `json:"samples"`
-	Hash     string `json:"sha256"`
+	RecordID    string `json:"recordId,omitempty"`
+	ReportHash  string `json:"reportSha256,omitempty"`
+	ReportBytes int    `json:"reportBytes,omitempty"`
+	ID          string `json:"id"`
+	Started     int64  `json:"startMs"`
+	Distance    int64  `json:"distanceMm"`
+	Samples     int    `json:"samples"`
+	Hash        string `json:"sha256"`
 }
 
 // RGT1, UTC start ms, millimetres, count. Each 21-byte point is latitude and
@@ -110,6 +124,7 @@ func (a *authAPI) backup(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_request")
 		return
 	}
+	in.v2 = r.URL.Path == reportPath
 	if in.Action == "put" && !a.canWrite(w, r, "cloudBackup") {
 		return
 	}
@@ -117,6 +132,8 @@ func (a *authAPI) backup(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, backupMalformed):
 		problem(w, 400, "invalid_track")
+	case errors.Is(err, backupConflict):
+		problem(w, 409, "record_conflict")
 	case errors.Is(err, backupQuota):
 		problem(w, 409, "quota")
 	case errors.Is(err, pgx.ErrNoRows):
@@ -130,6 +147,13 @@ func (a *authAPI) backup(w http.ResponseWriter, r *http.Request) {
 
 func (s store) backupAction(ctx context.Context, uid string, in backupRequest) (any, error) {
 	var meta backupInfo
+	if in.v2 && in.Action == "put" {
+		if !validReport(in) {
+			return nil, backupMalformed
+		}
+	} else if in.RecordID != "" || in.Report != nil || in.ReportHash != "" {
+		return nil, backupMalformed
+	}
 	if in.Action != "put" && (in.Packet != nil || in.Checksum != "") {
 		return nil, backupMalformed
 	}
@@ -164,7 +188,8 @@ func (s store) backupAction(ctx context.Context, uid string, in backupRequest) (
 	var result any
 	switch in.Action {
 	case "list":
-		rows, err := tx.Query(ctx, `SELECT id::text,started_ms,distance_mm,samples,encode(checksum,'hex')
+		rows, err := tx.Query(ctx, `SELECT coalesce(record_key::text,''),coalesce(encode(sha256(report),'hex'),''),coalesce(octet_length(report),0),
+            id::text,started_ms,distance_mm,samples,encode(checksum,'hex')
             FROM rides_private.tracks WHERE rider=$1 ORDER BY started_ms DESC, id`, uid)
 		if err != nil {
 			return nil, err
@@ -176,16 +201,30 @@ func (s store) backupAction(ctx context.Context, uid string, in backupRequest) (
 		if items == nil {
 			items = []backupInfo{}
 		}
+		if !in.v2 {
+			for i := range items {
+				items[i].RecordID = ""
+				items[i].ReportHash = ""
+				items[i].ReportBytes = 0
+			}
+		}
 		result = map[string]any{"items": items}
 	case "get":
-		var p []byte
+		var p, report []byte
+		var record string
 		var hash string
-		err = tx.QueryRow(ctx, `SELECT packet,encode(checksum,'hex') FROM rides_private.tracks
-            WHERE rider=$1 AND id=$2`, uid, in.ID).Scan(&p, &hash)
+		err = tx.QueryRow(ctx, `SELECT packet,encode(checksum,'hex'),coalesce(record_key::text,''),report FROM rides_private.tracks
+            WHERE rider=$1 AND id=$2`, uid, in.ID).Scan(&p, &hash, &record, &report)
 		if err != nil {
 			return nil, err
 		}
-		result = map[string]any{"id": in.ID, "packet": p, "sha256": hash}
+		data := map[string]any{"id": in.ID, "packet": p, "sha256": hash}
+		if in.v2 && report != nil {
+			data["recordId"] = record
+			data["report"] = report
+			data["reportSha256"] = reportSum(report)
+		}
+		result = data
 	case "delete":
 		var removed string
 		err = tx.QueryRow(ctx, `DELETE FROM rides_private.tracks WHERE rider=$1 AND id=$2 RETURNING id::text`, uid, in.ID).Scan(&removed)
@@ -200,19 +239,53 @@ func (s store) backupAction(ctx context.Context, uid string, in backupRequest) (
 			return nil, err
 		}
 		var count, used int
-		err = tx.QueryRow(ctx, `SELECT count(*),coalesce(sum(octet_length(packet)),0),
+		err = tx.QueryRow(ctx, `SELECT count(*),coalesce(sum(octet_length(packet)+coalesce(octet_length(report),0)),0),
             coalesce(max(id::text) FILTER(WHERE checksum=decode($2,'hex')),'')
             FROM rides_private.tracks WHERE rider=$1`, uid, in.Checksum).Scan(&count, &used, &meta.ID)
 		if err != nil {
 			return nil, err
 		}
+		if in.v2 {
+			var conflict bool
+			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM rides_private.tracks WHERE rider=$1 AND record_key=$2 AND checksum<>decode($3,'hex'))`, uid, in.RecordID, in.Checksum).Scan(&conflict)
+			if err != nil {
+				return nil, err
+			}
+			if conflict {
+				return nil, backupConflict
+			}
+		}
 		if meta.ID == "" {
-			if count >= backupLimit || used+len(in.Packet) > backupBytes {
+			if count >= backupLimit || used+len(in.Packet)+len(in.Report) > backupBytes {
 				return nil, backupQuota
 			}
-			err = tx.QueryRow(ctx, `INSERT INTO rides_private.tracks(rider,started_ms,distance_mm,samples,packet,checksum)
-                VALUES ($1,$2,$3,$4,$5,decode($6,'hex')) RETURNING id::text`, uid, meta.Started, meta.Distance, meta.Samples, in.Packet, in.Checksum).Scan(&meta.ID)
+			err = tx.QueryRow(ctx, `INSERT INTO rides_private.tracks(rider,started_ms,distance_mm,samples,packet,checksum,record_key,report)
+                 VALUES ($1,$2,$3,$4,$5,decode($6,'hex'),NULLIF($7,'')::uuid,$8) RETURNING id::text`,
+				uid, meta.Started, meta.Distance, meta.Samples, in.Packet, in.Checksum, in.RecordID, in.Report).Scan(&meta.ID)
 			if err != nil {
+				return nil, err
+			}
+		} else if in.v2 {
+			var old []byte
+			err = tx.QueryRow(ctx, `SELECT report FROM rides_private.tracks WHERE rider=$1 AND id=$2 FOR UPDATE`, uid, meta.ID).Scan(&old)
+			if err != nil {
+				return nil, err
+			}
+			if old == nil {
+				if used+len(in.Report) > backupBytes {
+					return nil, backupQuota
+				}
+				if _, err = tx.Exec(ctx, `UPDATE rides_private.tracks SET report=$1,record_key=$2 WHERE rider=$3 AND id=$4`, in.Report, in.RecordID, uid, meta.ID); err != nil {
+					return nil, err
+				}
+			} else if reportSum(old) != in.ReportHash {
+				return nil, backupConflict
+			}
+		}
+		if in.v2 {
+			meta.ReportHash = in.ReportHash
+			meta.ReportBytes = len(in.Report)
+			if err = tx.QueryRow(ctx, `SELECT record_key::text FROM rides_private.tracks WHERE rider=$1 AND id=$2`, uid, meta.ID).Scan(&meta.RecordID); err != nil {
 				return nil, err
 			}
 		}
