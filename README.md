@@ -1,6 +1,25 @@
 # RIDGE
 
-RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应用。0.11.0 内测保留了 XC、Trail、Enduro、DH 和 FR 的记录与分趟功能。服务端使用 Go 和 PostgreSQL。
+RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应用。0.11.1 内测保留了 XC、Trail、Enduro、DH 和 FR 的记录与分趟功能。服务端使用 Go 和 PostgreSQL。
+
+## 在另一台电脑上测试登录和换机恢复
+
+联网内测包名为 `cn.ridge.mtb.lab.net`，与旧应用和离线内测包并存。安装已签名的 APK 后进入「我的 → 内测登录」，使用单独交付的内测码，再点「测试上传与恢复」。同一个内测码对应同一个测试账号，不能在 GitHub 分享。
+
+1. 点「生成模拟骑行」并确认备份。样本包含 10 分钟的公路骑行和两段成绩。它不读取手机定位。
+2. 单机测试可点「移除本机模拟记录」，保留云端备份。双机测试直接在另一台手机登录同一账号即可。
+3. 点「恢复全部报告」或点云端记录后选「恢复到骑行历史」。在「我的 → 骑行历史」检查里程、爬升和分段。删除云端副本是另一项独立操作。
+
+联网内测仅向新加坡隔离环境上传生成的模拟骑行，真实 GPS 和导入文件保存在本机。此包不需要手机号认证 AAR。在有 Android SDK 36 和 JDK 21 的电脑上可运行以下命令。Windows PowerShell 可先执行 `$env:RIDGE_DEVICE_LAB="true"`，再用 `.\gradlew.bat :app:assemblePreview` 构建。
+
+```bash
+git clone --branch dev/desktop https://github.com/zhangtianyi114-ui/ridge-mtb.git
+cd ridge-mtb/android
+RIDGE_DEVICE_LAB=true ./gradlew :app:assemblePreview
+adb install -r app/build/outputs/apk/preview/app-preview.apk
+```
+
+已有本地仓库可执行 `git fetch origin`，再切换到 `dev/desktop`。请使用同一签名更新已安装的内测包，不同电脑生成的调试签名通常不同。安装现成 APK 无需复制源码、私有 AAR 或签名密钥。另见[隔离服务说明](server/lab/README.md)。
 
 ## 从哪里开始
 
@@ -18,7 +37,7 @@ RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应�
 
 ## 本地构建
 
-在项目根目录运行以下命令。使用完整 JDK 21、Android SDK 36 和 Gradle Wrapper 8.13。SDK 目录可由 ANDROID_HOME 或未跟踪的 android/local.properties 中的 sdk.dir 指定。请按 [认证 SDK 说明](android/app/libs/README.md) 放置本地授权 AAR。FIT 依赖来自 [Garmin 官方 SDK](https://developer.garmin.com/fit/get-the-sdk)。后台任务使用 [Android WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent)。
+在项目根目录运行以下命令。使用完整 JDK 21、Android SDK 36 和 Gradle Wrapper 8.13。SDK 目录可由 ANDROID_HOME 或未跟踪的 android/local.properties 中的 sdk.dir 指定。普通离线包和正式包请按 [认证 SDK 说明](android/app/libs/README.md) 放置本地授权 AAR。FIT 依赖来自 [Garmin 官方 SDK](https://developer.garmin.com/fit/get-the-sdk)。后台任务使用 [Android WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent)。
 
 ```bash
 cd android
@@ -26,10 +45,10 @@ cd android
 python3 -B -m unittest discover -s tools -p 'test_check_delivery.py'
 ```
 
-预览包输出到 `android/app/build/outputs/apk/preview/app-preview.apk`。调试包与预览包共用独立应用 ID `cn.ridge.mtb.lab`，与原应用并存，无法访问原应用的私有记录。不要卸载存有历史记录的旧应用。内测版本使用本地预览签名，禁止投放正式商店。
+预览包输出到 `android/app/build/outputs/apk/preview/app-preview.apk`。默认调试包与预览包共用独立应用 ID `cn.ridge.mtb.lab`，与原应用并存，无法访问原应用的私有记录。不要卸载存有历史记录的旧应用。内测版本使用本地预览签名，禁止投放正式商店。
 
-- 未指定 `RIDGE_TEST_ORIGIN` 时默认离线。可使用游客骑行、本机轨迹图、文件导入、报告与分享。账号、云端、社区和实时天气需要独立 HTTPS 测试服务。联网验证只用模拟数据。可选的 `MAPBOX_PUBLIC_TOKEN` 只放在本地配置中。
-- 服务端接口、数据库与模拟器联调见 [服务端说明](server/README.md)。测试地址与正式地址不能共用主机。国内打包需要 `RIDGE_CHINA_ORIGIN` 与 `RIDGE_CHINA_STORAGE_CONFIRMED=true`，实际存储位置需人工核验。此次开发不迁移线上数据。
+- 未指定 `RIDGE_TEST_ORIGIN` 且未启用联网内测开关时默认离线。可使用游客骑行、本机轨迹图、文件导入、报告与分享。账号、云端、社区和实时天气需要独立 HTTPS 测试服务。联网验证只用模拟数据。可选的 `MAPBOX_PUBLIC_TOKEN` 只放在本地配置中。
+- 服务端接口、数据库与模拟器联调见 [服务端说明](server/README.md)。自定义测试地址与正式地址必须分开。联网内测包固定使用专有路径、专用套接字与独立 PostgreSQL 实例，共用现有域名的 HTTPS 入口。国内打包需要 `RIDGE_CHINA_ORIGIN` 与 `RIDGE_CHINA_STORAGE_CONFIRMED=true`，实际存储位置需人工核验。此次开发不迁移线上数据。
 - 正式签名、认证、地图和天气凭据由正式构建或服务器环境提供。不要把本地配置、签名文件、密钥、骑行文件或验收数据提交到仓库。
 
 ## 三周内测
