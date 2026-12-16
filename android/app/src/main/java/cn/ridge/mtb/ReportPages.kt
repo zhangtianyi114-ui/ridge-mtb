@@ -40,7 +40,7 @@ internal fun ReportHeader(ride:Ride,source:String?=null) {
         Column(Modifier.align(Alignment.BottomStart).padding(start=17.dp,end=16.dp,bottom=6.dp)){
             Row(verticalAlignment=V) {
                 Label(ride.name(),22,Paper,true,Modifier.weight(1f))
-                Tag(when{demo->"示例报告";ride.isDemo->"模拟试骑";source=="gpx"->"GPX 导入";source=="fit"->"FIT 导入";source=="cloud"->"云端恢复";else->"GPS 记录"})
+                Tag(when{demo->"示例报告";ride.isDemo->"模拟试骑";source==LAB_RIDE->"内测模拟";source=="gpx"->"GPX 导入";source=="fit"->"FIT 导入";source=="cloud"->"云端恢复";else->"GPS 记录"})
             }
             Gap(5)
             Label(if(demo)"Enduro   /   杭州   /   3 趟下坡"

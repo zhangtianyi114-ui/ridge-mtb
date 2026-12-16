@@ -30,6 +30,7 @@ internal fun RideBackupPage() {
     var account by remember { mutableStateOf<Account?>(null) }
     var rows by remember { mutableStateOf(emptyList<BackupEntry>()) }
     var saving by remember { mutableStateOf<Ride?>(null) }
+    var removeSample by remember { mutableStateOf<Ride?>(null) }
     var removing by remember { mutableStateOf<BackupEntry?>(null) }
     var preview by remember { mutableStateOf<Pair<BackupEntry, List<Fix>>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -147,23 +148,47 @@ internal fun RideBackupPage() {
         } else if (owner != null) {
             val available = nav.tracker.history.filter { r ->
                 val link=links[r.id]
-                r.canBackUp() && link!=null && (link.owner==null || link.owner==owner.id.toString())
+                r.canBackUp() && link!=null && (!BuildConfig.DEVICE_LAB || link.source==LAB_RIDE) && (link.owner==null || link.owner==owner.id.toString())
             }
+            val uploadedSample=if(BuildConfig.DEVICE_LAB) available.firstOrNull { ride ->
+                val link=links[ride.id]
+                link?.state==SyncState.SYNCED && ride.photo.isEmpty() && rows.any {
+                    it.id==link.remote && it.sha256==link.hash && it.reportHash!=null && it.startMs==ride.id
+                }
+            } else null
             val used = rows.sumOf { backupSize(it.samples)+it.reportBytes }
             LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Column(Modifier.fillMaxWidth().panel(20, Moss).padding(16.dp)) {
-                        Label("私密备份  ·  尾号 ${owner.lastFour}", 17, Accent, true)
+                        Label((if(BuildConfig.DEVICE_LAB)"隔离内测  ·  账号 " else "私密备份  ·  尾号 ") + owner.lastFour, 17, Accent, true)
                         Gap(7)
                         if(fetched)Label("${rows.size} / $BACKUP_TRACK_LIMIT 条    ${decimal(used / 1048576.0, 2)} / 16 MB", 14, Body)
                         Gap(8)
-                        TextBlock("仅自己可见。点开备份可预览轨迹、保存 GPX 或删除。删除本机记录不会删除备份。", Body, 13)
+                        TextBlock(if(BuildConfig.DEVICE_LAB)"这里仅上传内测生成的模拟骑行。真实 GPS、导入文件和照片留在本机。" else "仅自己可见。点开备份可预览轨迹、保存 GPX 或删除。删除本机记录不会删除备份。", Body, 13)
+                    }
+                }
+                if(BuildConfig.DEVICE_LAB && canUpload) item {
+                    Action("生成模拟骑行",Modifier.fillMaxWidth(),Ic.Trail,enabled=!busy) {
+                        begin {
+                            val sample=saveLabRide(ctx,nav.tracker.db,owner.id)
+                            nav.tracker.reloadHistory()
+                            if(!automatic)saving=sample
+                            else ctx.hint("已保存模拟骑行，联网后自动同步。可点刷新查看云端记录。")
+                        }
+                    }
+                    Gap(8)
+                    TextBlock("模拟公路骑行 10 分钟，含两段成绩。备份后可移除本机样本，再从云端恢复。",Muted,13)
+                    if(uploadedSample!=null) {
+                        Gap(8)
+                        Action("移除本机模拟记录",Modifier.fillMaxWidth(),bg=Soft,tint=Paper,enabled=!busy) {
+                            removeSample=uploadedSample
+                        }
                     }
                 }
                 item {
                     RowItem(Ic.Save,if(automatic)"关闭自动备份" else "开启自动备份",
-                        if(automatic)"仅同步此账号新记录的骑行。关闭后取消等待中的任务。" else "默认关闭 · 游客、导入和旧记录需手动选择"){
+                        if(BuildConfig.DEVICE_LAB)"仅同步之后生成的模拟骑行，真实 GPS 不上传。" else if(automatic)"仅同步此账号新记录的骑行。关闭后取消等待中的任务。" else "默认关闭 · 游客、导入和旧记录需手动选择"){
                         if(!busy) {
                             if(automatic)begin{
                                 withContext(Dispatchers.IO){accountLock.withLock { RideSync.stop(ctx) }}
@@ -188,7 +213,7 @@ internal fun RideBackupPage() {
                     Gap(6)
                     Label("选择本机骑行", 19, bold = true)
                     Gap(6)
-                    TextBlock("仅显示已保存且含 2 到 50,000 个定位点的 GPS 骑行。可手动备份或重试失败的记录。", Muted, 13)
+                    TextBlock(if(BuildConfig.DEVICE_LAB)"点选模拟骑行可手动上传，重复上传会自动去重。" else "仅显示已保存且含 2 到 50,000 个定位点的 GPS 骑行。可手动备份或重试失败的记录。", Muted, 13)
                 }
                 if (canUpload && available.isEmpty()) item { TextBlock("本机还没有可备份的轨迹。", Muted, 14) }
                 if (canUpload) items(available, key = { it.id }) { ride ->
@@ -203,8 +228,21 @@ internal fun RideBackupPage() {
     }
     val owner = account
     if (owner != null) {
-        if(enable)Confirm("自动备份今后的骑行？",
-            "开启后，新保存的 GPS 骑行会在联网时自动上传到${serviceRegion}。内容包含精确位置、时间、海拔、车型与分趟成绩，仅当前账号可用。照片和草稿不上传。可随时关闭，云端数据可单独删除。",
+        removeSample?.let { sample ->
+            Confirm("仅移除本机的模拟记录？","将移除 ${sample.fullDate()} 的一条内测样本。云端备份保留，可点「恢复全部报告」取回。","移除本机样本",{removeSample=null}) {
+                removeSample=null
+                begin {
+                    val link=links[sample.id] ?: throw BackupFailure(422)
+                    val (active,backups)=api.list()
+                    if(!BuildConfig.DEVICE_LAB || active.id!=owner.id || link.source!=LAB_RIDE ||
+                        backups.none{it.id==link.remote && it.sha256==link.hash && it.reportHash!=null})throw BackupFailure(422)
+                    nav.tracker.delete(sample){ctx.hint("本机样本已移除，云端备份已保留")}
+                }
+            }
+        }
+        if(enable)Confirm(if(BuildConfig.DEVICE_LAB)"自动备份模拟骑行？" else "自动备份今后的骑行？",
+            if(BuildConfig.DEVICE_LAB)"同意后，此账号新生成的模拟轨迹、时间、车型和分段将自动上传至新加坡隔离环境。真实 GPS 和导入文件不上传。可随时关闭并删除备份。"
+            else "开启后，新保存的 GPS 骑行会在联网时自动上传到${serviceRegion}。内容包含精确位置、时间、海拔、车型与分趟成绩，仅当前账号可用。照片和草稿不上传。可随时关闭，云端数据可单独删除。",
             "同意并开启",{enable=false}){
             enable=false
             begin { RideSync.allow(ctx,owner.id);automatic=true }
@@ -228,7 +266,8 @@ internal fun RideBackupPage() {
         LaunchedEffect(canUpload) { if (!canUpload) saving = null }
         if (canUpload) saving?.let { ride ->
             Confirm("备份这条轨迹？",
-                "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔、里程、车型与分趟成绩将上传并存储在${serviceRegion}，仅尾号 ${owner.lastFour} 的账号可查看和删除。照片与草稿不会上传。",
+                if(BuildConfig.DEVICE_LAB)"本机已保存 ${ride.kmText} km 模拟骑行。确认后将模拟轨迹、用时、车型和分段上传至新加坡隔离环境，仅内测账号 ${owner.lastFour} 可查看。"
+                else "${ride.fullDate()}，${ride.kmText} km。精确位置、时间、海拔、里程、车型与分趟成绩将上传并存储在${serviceRegion}，仅尾号 ${owner.lastFour} 的账号可查看和删除。照片与草稿不会上传。",
                 "确认备份", { saving = null }) {
                 saving = null
                 begin {

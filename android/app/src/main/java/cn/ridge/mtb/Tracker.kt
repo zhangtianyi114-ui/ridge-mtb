@@ -107,7 +107,7 @@ class Tracker(private val app:RidgeApp) {
     // component-only intent for both starting and stopping the GPS service.
     private val gpsService=Intent(app,TrackService::class.java)
     internal suspend fun beginGps(setup:RideSetup,active:()->Boolean,started:()->Unit) {
-        val owner=RideSync.capture(app)
+        val owner=RideSync.capture(app)?.let{ if(BuildConfig.DEVICE_LAB) it.copy(generation=null) else it }
         if(active() && app.store.flag("gps-consent-v1") && !busy && ready && current==null) {
             startRide(-1,setup,owner)
             if(current!=null)started()

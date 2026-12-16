@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 
 internal data class CaptureOwner(val id:String,val generation:String?)
 internal fun RideLink.canSend(owner:CaptureOwner?) =
-    source=="gps" && state==SyncState.WAITING && owner!=null && owner.id==this.owner &&
+    (source=="gps" || (BuildConfig.DEVICE_LAB && source==LAB_RIDE)) && state==SyncState.WAITING && owner!=null && owner.id==this.owner &&
         generation!=null && owner.generation==generation
 
 internal object RideSync {

@@ -106,6 +106,7 @@ internal class RideBackupApi(private val context: Context) {
         if(link.owner!=null && link.owner!=owner.toString())throw BackupFailure(403)
         val report=ride.cloudReport()
         val packet = encodeBackup(ride, db.points(ride.id))
+        if(BuildConfig.DEVICE_LAB && (link.source!=LAB_RIDE || !matchesSample(ride,packet)))throw BackupFailure(403)
         val checksum = backupSHA256(packet)
         if(automatic && !link.canSend(RideSync.capture(context)))throw BackupFailure(403)
         val row = info(send(owner, JSONObject().put("action", "put").put("confirmed", true)
@@ -133,7 +134,8 @@ internal class RideBackupApi(private val context: Context) {
         accountLock.withLock{
             val login=vault.read()
             if(!login.canOwnRide(Instant.now()) || login?.account?.id!=owner)throw BackupFailure(401)
-            db.saveExternal(ride,points,"cloud",owner,item)
+            val source=if(BuildConfig.DEVICE_LAB && matchesSample(ride,encodeBackup(ride,points))) LAB_RIDE else "cloud"
+            db.saveExternal(ride,points,source,owner,item)
         }
     }
 

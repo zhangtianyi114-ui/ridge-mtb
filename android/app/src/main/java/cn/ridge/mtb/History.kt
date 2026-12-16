@@ -47,7 +47,7 @@ internal fun RideRow(ride:Ride,link:RideLink?=null){
         }
         Gap(13)
         Column(Modifier.weight(1f)){
-            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else when(link?.source){"gpx"->"GPX";"fit"->"FIT";"cloud"->"已恢复";else->"GPS"}}",15,Paper,true)
+            Label("${ride.name()} · ${if(ride.isDemo)"模拟" else when(link?.source){LAB_RIDE->"内测模拟";"gpx"->"GPX";"fit"->"FIT";"cloud"->"已恢复";else->"GPS"}}",15,Paper,true)
             Gap(4)
             Label("${ride.kmText} km    ${hms(ride.seconds)}    ↑ ${ride.upText} m",13,Body)
             Gap(3);Label(ride.fullDate(),12,Muted)
