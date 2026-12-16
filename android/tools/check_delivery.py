@@ -87,7 +87,6 @@ def metadata(manifest, config, verified, previous):
         r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'",
         manifest, "APK 版本")
     code = int(code)
-    require(package == PACKAGE, f"包名不是 {PACKAGE}")
     require(VERSION.fullmatch(name) and 1 <= code <= 2100000000, "版本名或版本号不符合管理台要求")
     require("application-debuggable" not in manifest, "APK 允许调试")
     require(" split='" not in manifest.splitlines()[0], "请提供可独立安装的完整 APK")
@@ -100,7 +99,7 @@ def metadata(manifest, config, verified, previous):
     for key, raw in re.findall(r"^\.field public static final (\w+):\S+ = (.+)$", config, re.M):
         require(key not in fields, f"重复的 BuildConfig.{key}")
         fields[key] = raw.strip('"')
-    require(fields.get("APPLICATION_ID") == PACKAGE and fields.get("VERSION_NAME") == name and
+    require(fields.get("APPLICATION_ID") == package and fields.get("VERSION_NAME") == name and
             int(fields.get("VERSION_CODE", "-1"), 0) == code, "清单与 BuildConfig 包名或版本不符")
     require(fields.get("DEBUG") == "false", "不是非调试构建")
     build = fields.get("BUILD_TYPE")
@@ -112,6 +111,8 @@ def metadata(manifest, config, verified, previous):
     if legacy:
         channel = "preview"
     require(channel in CHANNELS, "无法从 APK 确定发布渠道")
+    expected = PACKAGE + ".lab" if channel == "preview" and code >= 18 else PACKAGE
+    require(package == expected, f"当前渠道应使用包名 {expected}")
     require(build == ("preview" if channel == "preview" else "release"), "渠道与构建类型不符")
     debug = cert == PREVIEW_CERT or "android debug" in dn.lower()
     if channel != "preview":
@@ -218,6 +219,9 @@ def update_fields(item, minimum=0, notes="", url=None):
     require(0 <= minimum <= code, "最低建议版本号必须为 0 到当前版本号之间的整数")
     require(len(notes) <= 600 and not INVALID.search(notes), "更新说明超过 600 字或含无效字符")
     preview = f"https://trails.maplezhang.top/releases/ridge-{code}.apk"
+    if item.get("package") == PACKAGE + ".lab":
+        require(not url and minimum == 0, "隔离内测包不发布到原预览更新地址")
+        url = ""
     if url is None:
         url = {"preview": preview, "play": PLAY_URL, "china": ""}[channel]
     if not url:
@@ -256,7 +260,9 @@ def format_report(result):
                   f"版本号  {update['code']}", f"最低建议版本号  {update['minimum']}",
                   "更新地址  " + (update["url"] or "留空，更新提醒关闭"),
                   "更新说明  " + (update["notes"] or "尚未填写")])
-    if item["channel"] == "preview":
+    if item["package"] == PACKAGE + ".lab":
+        lines.append("内测包与正式包相互隔离，不能作为旧版本的覆盖更新。")
+    elif item["channel"] == "preview":
         lines.append("如需发布提醒，先核对已上传的同名 APK 文件及其 SHA-256。后台会检查文件存在且非空。")
     elif item["channel"] == "china":
         lines.append("国内版仅支持华为应用市场的真实详情页，未获地址前保持提醒关闭。")

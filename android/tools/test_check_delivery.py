@@ -54,6 +54,18 @@ class DeliveryTest(unittest.TestCase):
         self.current = cd.metadata(*sample(), previous=False)
         self.old = cd.metadata(*sample(code=16, name="0.7.0"), previous=True)
 
+    def test_separate_lab_package(self):
+        manifest, config, sig = sample(code=20, name="0.11.0")
+        with self.assertRaises(ValueError):
+            cd.metadata(manifest, config, sig, False)
+        lab = cd.metadata(manifest.replace(cd.PACKAGE, cd.PACKAGE + ".lab"),
+                          config.replace(cd.PACKAGE, cd.PACKAGE + ".lab"), sig, False)
+        self.assertEqual(cd.update_fields(lab)["url"], "")
+        with self.assertRaises(ValueError):
+            cd.identity(lab, "preview", self.old)
+        with self.assertRaises(ValueError):
+            cd.update_fields(lab, url="https://trails.maplezhang.top/releases/ridge-20.apk")
+
     def test_previous_without_channel(self):
         m, cfg, sig = sample(code=16, name="0.7.0")
         cfg = "\n".join(row for row in cfg.splitlines() if "DISTRIBUTION" not in row)
