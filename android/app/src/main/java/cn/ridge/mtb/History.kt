@@ -109,6 +109,9 @@ fun RideReport(id:Long){
     var writing by remember{mutableStateOf(false)}
     var warn by rememberSaveable{mutableStateOf(false)}
     var expanded by rememberSaveable{mutableStateOf(false)}
+    val source by produceState<String?>(null,id,tracker.ready){
+        if(!example && tracker.ready)value=withContext(Dispatchers.IO){tracker.db.links()[id]?.source}
+    }
     val points by produceState<List<Fix>?>(null,id,tracker.ready){
         if(example)value=emptyList() else if(tracker.ready)value=runCatching{withContext(Dispatchers.IO){tracker.db.points(id)}}.getOrElse{ctx.hint("无法读取轨迹");emptyList()}
     }
@@ -143,7 +146,7 @@ fun RideReport(id:Long){
         ReportTabs(tab){switch(it)}
         FilterPages(tab){page->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            if(page!=2)ReportHeader(ride)
+            if(page!=2)ReportHeader(ride,source)
             Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
             Gap(9)
             if(page==0) {

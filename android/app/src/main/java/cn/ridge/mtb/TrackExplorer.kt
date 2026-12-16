@@ -19,7 +19,7 @@ import kotlinx.coroutines.*
 
 private sealed interface PreviewState {
     data object Loading:PreviewState
-    data class Ready(val path:TrackGeometry,val profile:ElevationProfile?=ElevationProfile.from(path)):PreviewState
+    data class Ready(val path:TrackGeometry,val profile:ElevationProfile?=ElevationProfile.from(path),val file:ImportedTrack?=null):PreviewState
     data object Invalid:PreviewState
 }
 
@@ -67,7 +67,10 @@ internal fun TrackExplorer(rideId:Long?){
                     if(publicRoute) return@withContext PreviewState.Ready(context.bundledRoute(selectedRoute.id))
                     val points=when{
                         rideId!=null->nav.tracker.db.points(rideId)
-                        currentDoc!=null->requireNotNull(context.contentResolver.openInputStream(Uri.parse(currentDoc))).use{readGpx(it)}
+                        currentDoc!=null->{
+                            val file=requireNotNull(context.contentResolver.openInputStream(Uri.parse(currentDoc))).use{parseFile(it)}
+                            return@withContext PreviewState.Ready(TrackGeometry(file.points),file=file)
+                        }
                         else->error("Missing track")
                     }
                     require(points.isNotEmpty())
@@ -108,10 +111,10 @@ internal fun TrackExplorer(rideId:Long?){
                     }
                 }
                 if(rideId==null){
-                    Row(Modifier.heightIn(min=44.dp).touch("选择 GPX 文件"){
+                    Row(Modifier.heightIn(min=44.dp).touch("选择 GPX 或 FIT 文件"){
                         runCatching{picker.launch(arrayOf("*/*"))}.onFailure{context.hint("无法打开文件选择器")}
                     }.padding(horizontal=12.dp),verticalAlignment=V){
-                        Glyph(Ic.File,17,Accent);Gap(6);Label("打开 GPX",14,Accent,true)
+                        Glyph(Ic.File,17,Accent);Gap(6);Label("GPX / FIT",14,Accent,true)
                     }
                 }
             }
@@ -145,7 +148,7 @@ internal fun TrackExplorer(rideId:Long?){
                             .padding(start=12.dp,top=60.dp,end=18.dp))
                     }
                     state is PreviewState.Invalid->Box(Modifier.align(Alignment.Center).padding(20.dp)){
-                        if(rideId==null)Empty(Ic.File,"无法预览此路线","请选择含连续轨迹点的 GPX 文件，大小不超过 8 MB，最多 5 万个点。","返回路线地图"){
+                        if(rideId==null)Empty(Ic.File,"无法预览此路线","请选择含连续轨迹点的 GPX 或 FIT 文件，大小不超过 8 MB，最多 5 万个点。","返回路线地图"){
                             doc=null;onlineSelected=BuildConfig.MAPBOX_AVAILABLE
                         } else Empty(Ic.Trail,"暂无轨迹点","骑行统计仍可在报告中查看。")
                     }
@@ -159,7 +162,7 @@ internal fun TrackExplorer(rideId:Long?){
                 if(large){
                     Row(Modifier.weight(1f).heightIn(min=48.dp)
                         .then(if(publicRoute)Modifier.touch("切换路线"){playing=false;choosing=true} else Modifier),verticalAlignment=V){
-                        Label(if(publicRoute)selectedRoute.name else if(doc!=null)"GPX 路线" else "骑行轨迹",
+                        Label(if(publicRoute)selectedRoute.name else if(doc!=null)"${ready.file?.format?.uppercase()} 路线" else "骑行轨迹",
                             15,Paper,true,Modifier.weight(1f,fill=false))
                         if(publicRoute){Gap(6);Glyph(Ic.Down,16,Accent)}
                     }
@@ -176,7 +179,7 @@ internal fun TrackExplorer(rideId:Long?){
                             .heightIn(min=36.dp),verticalAlignment=V){
                             Label(selectedRoute.name,18,Paper,true,Modifier.weight(1f,fill=false))
                             Gap(6);Glyph(Ic.Down,16,Accent)
-                        }else Label(if(rideId==null)"GPX · 路线预览" else
+                        }else Label(if(rideId==null)"文件预览" else
                             nav.tracker.history.firstOrNull{it.id==rideId}?.name()?:"骑行轨迹",19,Paper,true)
                         if(ready!=null){
                             val g=ready.path
@@ -205,11 +208,16 @@ internal fun TrackExplorer(rideId:Long?){
                 }
                 TextBlock(when{
                     publicRoute->"路线待实地核验  ·  © OpenStreetMap contributors"
-                    doc!=null->"导入的路线仅供预览，不计入骑行记录。"
+                    doc!=null->"预览不会自动保存。带时间的骑行可导入历史。"
                     online->"拖动进度条，查看沿途位置。"
                     BuildConfig.MAPBOX_AVAILABLE->"点「离线轨迹图」可切换到在线地图。"
                     else->"离线时只显示轨迹。"
                 },Muted,12)
+                ready?.file?.let{file->
+                    Action("导入到历史或私人路线",Modifier.fillMaxWidth(),Ic.File,height=45,textSize=14){
+                        nav.importPreview=file;playing=false;nav.open("library")
+                    }
+                }
                 if(doc!=null)Label("返回路线地图",14,Accent,true,Modifier.touch{
                     location.overview();doc=null;onlineSelected=BuildConfig.MAPBOX_AVAILABLE
                 }.padding(vertical=10.dp))

@@ -56,15 +56,17 @@ private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate){
     val current=data.current
     val old=data.previous
     val unit=if(monthly)"月" else "周"
+    val prevLabel=if(monthly)"上个月" else "上一周"
+    val nextLabel=if(monthly)"下个月" else "下一周"
     val title=if(monthly)"骑行月报" else "骑行周报"
     val range="${data.start.format(shortDay)} – ${data.end.format(shortDay)}"
     val previous="${data.previousStart.format(shortDay)} – ${data.previousEnd.format(shortDay)}"
     val longest=current.longest
     val climb=current.climb?.roundToInt()?.let{"$it m"}?:"—"
     Row(Modifier.fillMaxWidth(),verticalAlignment=V,horizontalArrangement=Arrangement.SpaceBetween){
-        Label("上个$unit",14,Accent,true,Modifier.touch{offset++}.padding(vertical=13.dp))
+        Label(prevLabel,14,Accent,true,Modifier.touch{offset++}.padding(vertical=13.dp))
         Label("${data.start.year} · $range",14,Paper,true)
-        if(offset>0)Label("下个$unit",14,Accent,true,Modifier.touch{offset--}.padding(vertical=13.dp))
+        if(offset>0)Label(nextLabel,14,Accent,true,Modifier.touch{offset--}.padding(vertical=13.dp))
         else Label("本$unit",14,Muted,mod=Modifier.widthIn(min=42.dp))
     }
     Column(Modifier.fillMaxWidth().panel(22,Moss).padding(18.dp)){
@@ -82,11 +84,11 @@ private fun PeriodPanel(history:List<Ride>,monthly:Boolean,today:LocalDate){
     if(current.rides==0)TextBlock("这段时间没有实际骑行记录。骑完保存一次，或从我的路线导入带时间的文件。",Body,14)
     else{
         Column(Modifier.fillMaxWidth().panel(18).padding(15.dp)){
-            Label("与上个${unit}比较",17,bold=true)
+            Label("与${prevLabel}比较",17,bold=true)
             Gap(5)
             TextBlock("对照时间 $previous",Muted,13)
             Gap(6)
-            MetricLine("指标","上个$unit","本期变化")
+            MetricLine("指标",prevLabel,"本期变化")
             RuleLine()
             fun signed(n:Double,text:String)=if(abs(n)<.00001)"持平" else (if(n>0)"+" else "−")+text
             val km=current.km-old.km

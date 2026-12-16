@@ -50,7 +50,7 @@ fun TrailList(){
     val rows=when(order){1->filtered.sortedBy{it.km};2->filtered.sortedBy{it.up};3->filtered.sortedBy{it.minutes};else->filtered}
     Column {
         Bar("探索路线"){
-            Box(Modifier.heightIn(min=44.dp).touch("路线地图与 GPX 预览"){n.open("tracks")},contentAlignment=Alignment.Center){
+            Box(Modifier.heightIn(min=44.dp).touch("路线地图与 GPX / FIT 预览"){n.open("tracks")},contentAlignment=Alignment.Center){
                 Row(Modifier.panel(16,Soft).padding(11.dp,6.dp),verticalAlignment=V){
                     Glyph(Ic.Map,16,Body);Gap(5);Label("地图",13,Body,true)
                 }

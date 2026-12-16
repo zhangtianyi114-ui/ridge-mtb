@@ -49,6 +49,13 @@ internal fun PrivateRoutes(){
     var busy by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")}
     var issue by remember{mutableStateOf("")}
+    LaunchedEffect(nav.top){
+        if(nav.top=="library")nav.importPreview?.let{file->
+            nav.importPreview=null
+            name="${file.format.uppercase()} 路线 · ${LocalDate.now()}"
+            pending=file
+        }
+    }
     fun work(task:suspend ()->Unit){
         if(busy)return
         busy=true;issue=""

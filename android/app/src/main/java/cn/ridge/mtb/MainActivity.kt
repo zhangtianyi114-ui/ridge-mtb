@@ -66,6 +66,7 @@ enum class Tab(val label:String,val icon:Ic) {
 @Stable
 class Navigator internal constructor(val app:RidgeApp,private val stack:MutableState<List<String>>,
                 private val states:SaveableStateHolder, internal val browse:BrowseState) {
+    internal var importPreview:ImportedTrack?=null
     internal var viewer by mutableStateOf<PhotoViewerState?>(null)
     internal var savedRide:Long?=null
     internal var saveOrigin:Offset?=null
