@@ -165,7 +165,7 @@ func (a *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "invalid_origin")
 		return
 	}
-	pageQuery := r.Method == "GET" && (r.URL.Path == "/admin/reports" || r.URL.Path == "/admin/trails") && reportOffset.MatchString(r.URL.RawQuery)
+	pageQuery := r.Method == "GET" && (r.URL.Path == reviewsPath || r.URL.Path == "/admin/reports" || r.URL.Path == "/admin/trails") && reportOffset.MatchString(r.URL.RawQuery)
 	if r.URL.RawPath != "" || (r.URL.RawQuery != "" && !pageQuery) || r.URL.ForceQuery || r.Header.Get("Content-Encoding") != "" ||
 		(r.Method != "POST" && (r.ContentLength != 0 || len(r.TransferEncoding) > 0)) {
 		fail(w, 400, "invalid_request")
@@ -194,6 +194,8 @@ func (a *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	r = r.WithContext(ctx)
 	switch {
+	case path == reviewsPath && (r.Method == "GET" || r.Method == "POST"):
+		a.reviewRoutes(w, r)
 	case path == "/admin/trails" && r.Method == "GET":
 		a.parks(w, r)
 	case path == "/admin/trails" && r.Method == "POST":

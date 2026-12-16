@@ -29,6 +29,7 @@ psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/10-control.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/11-account.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/12-park.sql
 psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/13-reports.sql
+psql -X -v ON_ERROR_STOP=1 -d ridge -f deploy/14-submissions.sql
 for db in ridge_local ridge_safety ridge_dashboard ridge_control ridge_park; do
     psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db TEMPLATE ridge"
 done

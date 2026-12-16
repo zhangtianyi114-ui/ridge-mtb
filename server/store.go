@@ -43,7 +43,7 @@ type feed struct {
 
 func (a *api) load(ctx context.Context, q query) ([]byte, error) {
 	// Static column names and predicates. All client values are bound parameters.
-	fields := `id,name,city,difficulty,distance_m AS "distanceM",ascent_m AS "ascentM",published_at AS "publishedAt",park,status,advisory,checked_at AS "checkedAt",valid_until AS "validUntil",samples`
+	fields := `id,name,city,difficulty,distance_m AS "distanceM",ascent_m AS "ascentM",published_at AS "publishedAt",park,status,advisory,checked_at AS "checkedAt",valid_until AS "validUntil",samples,category`
 	table := "ridge.public_trails"
 	if q.kind == "posts" {
 		table = "ridge.public_posts"
@@ -105,9 +105,15 @@ func (a *api) load(ctx context.Context, q query) ([]byte, error) {
 				m[field] = ts.UTC()
 			}
 		}
+		if m["category"] == nil {
+			delete(m, "category")
+		}
 		if q.kind == "trails" && m["park"] == nil {
-			for _, key := range []string{"park", "status", "advisory", "checkedAt", "validUntil", "samples", "points"} {
+			for _, key := range []string{"park", "status", "advisory", "checkedAt", "validUntil", "samples"} {
 				delete(m, key)
+			}
+			if m["category"] == nil {
+				delete(m, "points")
 			}
 		}
 	}

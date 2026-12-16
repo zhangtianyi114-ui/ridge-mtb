@@ -366,3 +366,4 @@ dialog.photo img{max-height:65dvh;max-width:100%;object-fit:contain}
   .trail-row{grid-template-columns:minmax(0,1fr)}
   .trail-row>button{grid-column:auto;grid-row:auto}
 }
+.submission-plot{width:100%;max-width:800px;background:#eff5f2;border-radius:12px;justify-self:center}

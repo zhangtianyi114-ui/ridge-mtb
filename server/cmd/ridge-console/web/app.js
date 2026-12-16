@@ -34,6 +34,7 @@ const features = {
 let trailsUI = null;
 const nav = {
   summary:["使用概况","/admin/overview",renderSummary],
+  submissions:["路线投稿","/admin/route-submissions?offset=0",data=>showSubmissions(data,0)],
   trails:["车场路线","/admin/trails?offset=0",data=>trailsUI.showList(data,0)],
   control:["云控与更新","/admin/config",renderControl],
   moderation:["举报审核","/admin/reports",renderReports]
@@ -127,7 +128,7 @@ function lock(reason = "") {
   $("login").reset();
   $("settings").reset();
   trailsUI?.reset();
-  for (const id of ["history","versions","kpis","graph","reading","community","rows","install-stats","queue","channels"]) {
+  for (const id of ["history","versions","kpis","graph","reading","community","rows","install-stats","queue","channels","submissions"]) {
     $(id).replaceChildren();
   }
   clearPhotos();
@@ -157,6 +158,7 @@ function setBusy(value) {
   $("history").inert = value;
   $("queue").inert = value;
   $("trails").inert = value;
+  $("submissions").inert=value;
 }
 // Fetches can outlive a tab change. No automatic retry for any mutating request.
 async function api(path, body, image = false) {
@@ -747,3 +749,67 @@ for (let i=0;i<28;i++) {
 }
 if (token) load("summary");
 else lock();
+
+// Keep coordinates inside the console. No map tiles, third-party requests or geocoding.
+function routePreview(points) {
+  const plot=elem("canvas","submission-plot");
+  plot.width=800; plot.height=310;
+  const pen=plot.getContext("2d");
+  const lon=points.map(p=>p[1]*Math.cos(points[0][0]*Math.PI/180000000));
+  const lat=points.map(p=>p[0]);
+  const x0=Math.min(...lon),y0=Math.min(...lat);
+  const dx=Math.max(...lon)-x0,dy=Math.max(...lat)-y0;
+  const scale=Math.min(760/Math.max(dx,1),270/Math.max(dy,1));
+  const x=i=>400+(lon[i]-x0-dx/2)*scale, y=i=>155-(lat[i]-y0-dy/2)*scale;
+  pen.strokeStyle="#208368";pen.lineWidth=4;pen.lineJoin="round";pen.beginPath();
+  points.forEach((_,i)=>pen.lineTo(x(i),y(i)));pen.stroke();
+  for(const i of [0,points.length-1]){
+    pen.fillStyle=i?"#bd5228":"#167056";pen.beginPath();pen.arc(x(i),y(i),8,0,Math.PI*2);pen.fill();
+  }
+  const coords=p=>p.map(v=>(v/1e6).toFixed(6)).join(", ");
+  return box("stack",plot,elem("small",null,"起点 "+coords(points[0])+"　终点 "+coords(points.at(-1))+"　·　"+points.length+" 个定位点"));
+}
+async function updateSubmissions(offset,body) {
+  if(busy || !token || page!=="submissions")return;
+  const auth=generation;
+  setBusy(true);notice("");
+  try {
+    if(body)await api("/admin/route-submissions",body);
+    if(auth!==generation)return;
+    const data=await api("/admin/route-submissions?offset="+offset);
+    if(auth!==generation)return;
+    showSubmissions(data,offset);
+    if(body)toast("审核结果已保存");
+  }catch{
+    if(auth===generation)notice("操作未确认，请刷新列表核对状态。",button("刷新","button",()=>load("submissions")));
+  }finally{if(auth===generation)setBusy(false);}
+}
+function showSubmissions({items},offset) {
+  const list=$("submissions");
+  list.replaceChildren(elem("p","hint","优先显示待审核的投稿。请核实公开授权、道路通行条件、名称与隐私，图形仅用于核对走向。"));
+  const labels={road:"公路",greenway:"绿道",mountain:"山地",tour:"长途"};
+  const stages={pending:"待审核",returned:"已退回",published:"已发布",withdrawn:"已撤回"};
+  for(const row of items){
+    const card=box("surface stack",box("pair",elem("b",null,row.name),elem("span","badge",stages[row.stage])),
+      elem("span",null,[row.city,labels[row.category],(row.meters/1000).toFixed(2)+" km","难度 "+row.difficulty+"/5"].join(" · ")));
+    if(row.points)card.append(routePreview(row.points));
+    if(row.reason)card.append(elem("p",null,row.reason));
+    const reason=elem("input");
+    reason.placeholder="退回时填写原因，投稿人可见";reason.maxLength=200;
+    const decide=(action,title,prompt)=>button(title,action==="publish"?"button primary":"button",async()=>{
+      if(action==="return"&&!reason.value.trim()){reason.focus();return;}
+      if(await ask(title+" · "+row.name,prompt,title,[],action==="withdraw"))
+        await updateSubmissions(0,{id:row.id,action,reason:action==="return"?reason.value.trim():"",confirmed:true});
+    });
+    if(row.stage==="pending")card.append(reason,box("pair",
+      decide("return","退回","退回后删除投稿轨迹，保留退回原因。"),
+      decide("publish","确认发布","我已核实授权与隐私。名称、城市、难度、类型及图中路线将向所有人公开。")));
+    if(row.stage==="published")card.append(decide("withdraw","撤回路线","路线将从公开目录移除。已保存的私人副本不受影响。"));
+    list.append(card);
+  }
+  if(!items.length)list.append(empty("暂无投稿","有新的路线投稿后，可在这里审核。"));
+  const pager=box("pair");
+  if(offset>0)pager.append(button("上一页","button",()=>updateSubmissions(offset-10)));
+  if(items.length===10)pager.append(button("下一页","button",()=>updateSubmissions(offset+10)));
+  list.append(pager);
+}
