@@ -119,7 +119,10 @@ class Tracker(private val app:RidgeApp) {
         if(busy || !ready || current!=null)return
         val now=SystemClock.elapsedRealtime()
         captureOwner=owner
-        val start=Ride(System.currentTimeMillis().coerceAtLeast((history.firstOrNull()?.id?:0L)+1),trail,setup=setup)
+        var timestamp=System.currentTimeMillis()
+        // An imported activity can be dated in the future. Never move the live clock to match it.
+        while(history.any{it.id==timestamp})timestamp++
+        val start=Ride(timestamp,trail,setup=setup)
         counter=LapCounter(start,previous=start.comparisonRuns(history))
         meter=Meter(start,now);current=start;paused=false;fault="";position=null;trace.clear()
         update(save=true)
@@ -277,7 +280,7 @@ class Tracker(private val app:RidgeApp) {
                 } else db.remove(r.id)
             }}
             if(result.isSuccess){
-                if(save)history.add(0,r) else if(r.photo.isNotBlank())app.store.file(r.photo).delete()
+                if(save)history.add(history.indexOfFirst{it.id<r.id}.let{if(it<0)history.size else it},r) else if(r.photo.isNotBlank())app.store.file(r.photo).delete()
                 meter=null;counter=null;liveLap=LiveLap();current=null;trace.clear();speed=0.0;position=null;fault="";recovered=false
                 paused=false
             } else fault="无法保存更改，请检查存储空间后重试。"

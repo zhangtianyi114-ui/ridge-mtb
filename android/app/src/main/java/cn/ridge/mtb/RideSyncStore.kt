@@ -86,3 +86,10 @@ internal fun Journal.saveExternal(ride:Ride,points:List<Fix>,source:String,owner
     refreshLinks()
     return changed
 }
+
+internal fun Journal.markManualFailure(id:Long,owner:UUID) {
+    // Do not disturb a queued retry or clear a confirmed remote backup on failure.
+    writableDatabase.execSQL("""UPDATE ride_link SET state='FAILED'
+        WHERE ride=? AND state='LOCAL' AND (owner IS NULL OR owner=?)""",arrayOf(id,owner.toString()))
+    refreshLinks()
+}

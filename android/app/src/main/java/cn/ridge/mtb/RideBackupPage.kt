@@ -37,6 +37,7 @@ internal fun RideBackupPage() {
     var enable by remember { mutableStateOf(false) }
     var recover by remember { mutableStateOf<List<BackupEntry>?>(null) }
     var automatic by remember { mutableStateOf(false) }
+    var fetched by remember { mutableStateOf(false) }
     val revision by syncRevision.collectAsState()
     val links by produceState<Map<Long,RideLink>>(emptyMap(),revision,nav.tracker.history.size) {
         value=withContext(Dispatchers.IO){nav.tracker.db.links()}
@@ -73,7 +74,12 @@ internal fun RideBackupPage() {
         }
     }
     fun refresh() = begin {
+        val local=ClubApi(ctx).signedInAccount() ?: throw BackupFailure(401)
+        if(account?.id!=local.id){rows=emptyList();fetched=false}
+        account=local
+        automatic=RideSync.generation(ctx,local.id.toString())!=null
         val (owner, items) = api.list()
+        fetched=true
         withContext(Dispatchers.IO){nav.tracker.db.reconcile(owner.id,items)}
         automatic=RideSync.generation(ctx,owner.id.toString())!=null
         account = owner
@@ -148,7 +154,7 @@ internal fun RideBackupPage() {
                     Column(Modifier.fillMaxWidth().panel(20, Moss).padding(16.dp)) {
                         Label("私密备份  ·  尾号 ${owner.lastFour}", 17, Accent, true)
                         Gap(7)
-                        Label("${rows.size} / $BACKUP_TRACK_LIMIT 条    ${decimal(used / 1048576.0, 2)} / 16 MB", 14, Body)
+                        if(fetched)Label("${rows.size} / $BACKUP_TRACK_LIMIT 条    ${decimal(used / 1048576.0, 2)} / 16 MB", 14, Body)
                         Gap(8)
                         TextBlock("仅自己可见。点开备份可预览轨迹、保存 GPX 或删除。删除本机记录不会删除备份。", Body, 13)
                     }
@@ -168,7 +174,7 @@ internal fun RideBackupPage() {
                         enabled=!busy){recover=reports}
                 }
                 if (!canUpload) item { TextBlock("暂时无法上传新轨迹，已有备份仍可查看、导出或删除。", Sunny, 14) }
-                if (rows.isEmpty()) item { TextBlock(if (canUpload) "还没有备份。可以从下方选择一条已保存的骑行。" else "还没有备份。", Muted, 14) }
+                if (fetched && rows.isEmpty()) item { TextBlock(if (canUpload) "还没有备份。可以从下方选择一条已保存的骑行。" else "还没有备份。", Muted, 14) }
                 items(rows, key = { it.id }) { entry ->
                     Box(Modifier.fillMaxWidth().panel(18)) {
                         RowItem(Ic.Trail, entry.date(), entry.summary()+if(entry.reportHash==null)" · 旧版轨迹" else " · 完整报告") {
@@ -229,7 +235,12 @@ internal fun RideBackupPage() {
                 "确认备份", { saving = null }) {
                 saving = null
                 begin {
-                    val saved = api.uploadConfirmed(owner.id, nav.tracker.db, ride)
+                    val saved = try{api.uploadConfirmed(owner.id, nav.tracker.db, ride)}
+                        catch(e:CancellationException){throw e}
+                        catch(e:Exception){
+                            withContext(Dispatchers.IO){nav.tracker.db.markManualFailure(ride.id,owner.id)}
+                            throw e
+                        }
                     val exists = rows.any { it.id == saved.id }
                     rows = (listOf(saved) + rows).distinctBy { it.id }.sortedByDescending { it.startMs }
                     ctx.hint(if (exists) "这条轨迹已备份" else "已备份轨迹")
