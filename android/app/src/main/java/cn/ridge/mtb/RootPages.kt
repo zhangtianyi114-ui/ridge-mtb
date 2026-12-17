@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -49,7 +50,7 @@ private fun GraphicsLayerScope.placeSlice(slice:TabSlice?) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun RootPages(nav:Navigator,states:SaveableStateHolder,bottom:Dp,recording:Boolean) {
+internal fun RootPages(nav:Navigator,states:SaveableStateHolder,dock:DockLayout,recording:Boolean) {
     val frame=remember(nav){mutableStateOf(TabFrame(nav.tab))}
     val mounted=remember(nav){mutableStateListOf(nav.tab)}
     // Precompose only after settling, one tab at a time. Live maps and the GPS
@@ -80,9 +81,9 @@ internal fun RootPages(nav:Navigator,states:SaveableStateHolder,bottom:Dp,record
         }
     }
 
-    Box(Modifier.fillMaxSize().clipToBounds()){
+    Box(Modifier.fillMaxSize().padding(bottom=dock.reserved).clipToBounds()){
         for(page in mounted)key(page){
-            val clearance=bottom+if(recording && page!=Tab.Start)145.dp else 96.dp
+            val clearance=dock.clearance(recording && page!=Tab.Start)
             Box(Modifier.fillMaxSize().graphicsLayer { placeSlice(frame.value.find(page)) }
                 .semantics { if(nav.tab!=page)invisibleToUser() }
                 .pointerInput(nav,page){

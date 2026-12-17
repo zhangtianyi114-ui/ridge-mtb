@@ -149,19 +149,31 @@ private fun DrawScope.drawPane(frosted:GraphicsLayer?,bar:Size,contact:Offset,po
 }
 
 @Composable
-fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
+internal fun rememberDockMotion(nav:Navigator):DockPhysics {
+    val view=LocalView.current
+    val motion=remember(view,nav){DockPhysics(nav.tab.ordinal,view)}
+    DisposableEffect(motion){onDispose {motion.dispose()}}
+    LaunchedEffect(motion,nav){snapshotFlow{nav.tab.ordinal}.collect{motion.sync(it)}}
+    return motion
+}
+
+internal fun Navigator.selectTab(index:Int) {
+    if(!atRoot)return
+    val destination=Tab.entries[index]
+    if(destination==Tab.Start && tracker.current!=null)ride() else if(destination!=tab)root(destination)
+}
+
+@Composable
+internal fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
     val nav=LocalNav.current
     val colors=LocalRidgeColors.current
-    val view=LocalView.current
     val high=nav.store.flag("contrast")
-    val monochrome=nav.store.flag("silver-glass")
+    val monochrome=nav.store.dockStyle==DockStyle.SILVER
     val material=remember(colors.light,high,monochrome){NavigationGlass(colors.light,high,monochrome)}
     val dp=LocalDensity.current
     val total=Tab.entries.size
     var sizePx by remember{mutableStateOf(IntSize.Zero)}
-    val motion=remember(view){DockPhysics(nav.tab.ordinal,view)}
-    DisposableEffect(motion){onDispose {motion.dispose()}}
-    LaunchedEffect(motion,nav){snapshotFlow{nav.tab.ordinal}.collect{motion.sync(it)}}
+    val motion=rememberDockMotion(nav)
     val angle=rememberDockLight(glass && !high)
     val iconScale:(Int)->Float=remember(motion){
         { i -> lensIconScale(motion.lift.value,lensCoverage(motion.x.value-i)) }
@@ -184,11 +196,6 @@ fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
     val background=if(frost!=null)frosted else null
     val shape=RoundedCornerShape(50)
     val bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+13.dp
-    fun select(i:Int) {
-        if(!nav.atRoot)return
-        val tab=Tab.entries[i]
-        if(tab==Tab.Start && nav.tracker.current!=null)nav.ride() else if(tab!=nav.tab)nav.root(tab)
-    }
     fun DrawScope.bounds():RoundRect {
         val g=lensGeometry(size.width,size.height,4.dp.toPx(),total,motion.x.value,motion.width.value,
             motion.x.speed/11f,motion.height.value)
@@ -197,7 +204,7 @@ fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
     }
     Box(mod.fillMaxWidth().padding(horizontal=20.dp,vertical=13.dp)){
         Box(Modifier.fillMaxWidth().height(64.dp).onSizeChanged{sizePx=it}
-            .dockGestures(motion,nav,select=::select).graphicsLayer{
+            .dockGestures(motion,nav,select=nav::selectTab).graphicsLayer{
                 translationX=motion.panel.value*4.dp.toPx()
             }){
             // The scene, base plate and accent icons stay separate. Only the small
@@ -283,7 +290,7 @@ fun GlassDock(scene:GraphicsLayer,glass:Boolean,mod:Modifier) {
                         contentDescription=tab.label
                         selected=tab==nav.tab
                     }.clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Tab){
-                        select(tab.ordinal)
+                        nav.selectTab(tab.ordinal)
                     })
                 }
             }

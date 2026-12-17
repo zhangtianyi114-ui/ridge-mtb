@@ -51,8 +51,8 @@ android {
         minSdk 26
         targetSdk 36
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        versionCode 21
-        versionName '0.11.1'
+        versionCode 22
+        versionName '0.11.2'
         buildConfigField 'boolean', 'DEVICE_LAB', 'false'
         buildConfigField 'String', 'DISTRIBUTION', '"preview"'
         buildConfigField "boolean", "MAPBOX_AVAILABLE", "false"

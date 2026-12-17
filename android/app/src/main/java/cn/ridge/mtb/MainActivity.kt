@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -175,9 +176,10 @@ fun RidgeHome(app:RidgeApp,showRecorder:Boolean,consumed:()->Unit) {
         Box(Modifier.fillMaxSize().background(Base).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .imePadding(),contentAlignment=Alignment.TopCenter) {
             val bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val dock=DockLayout(nav.store.dockStyle,bottom,with(LocalDensity.current){17.sp.toDp()})
             val layer=rememberGraphicsLayer()
             val withDock=stage.second==1 || dockInMotion || (preview?:0f)>0f
-            val glass=withDock && !nav.store.flag("contrast") && android.os.Build.VERSION.SDK_INT>=31
+            val glass=withDock && !dock.solid && !nav.store.flag("contrast") && android.os.Build.VERSION.SDK_INT>=31
             Box(Modifier.widthIn(max=680.dp).fillMaxSize()){
                 val viewer=nav.viewer
                 val masked=if(viewer!=null)Modifier.clearAndSetSemantics{} else Modifier
@@ -196,9 +198,9 @@ fun RidgeHome(app:RidgeApp,showRecorder:Boolean,consumed:()->Unit) {
                                     LocalPageMotion provides this@AnimatedContent,
                                     LocalDockSpace provides bottom) {
                                     if(depth==1) {
-                                        RootPages(nav,states,bottom,recording)
+                                        RootPages(nav,states,dock,recording)
                                         if(showMini)Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                                            .padding(start=17.dp,end=17.dp,bottom=91.dp)){MiniRecorder()}
+                                            .padding(start=17.dp,end=17.dp,bottom=dock.miniBottom)){MiniRecorder()}
                                     }
                                     else states.SaveableStateProvider(screen){Page(screen)}
                                 }
@@ -207,12 +209,14 @@ fun RidgeHome(app:RidgeApp,showRecorder:Boolean,consumed:()->Unit) {
                     }
                 }
                 if(withDock) {
-                    GlassDock(layer,glass,Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    val position=Modifier.align(Alignment.BottomCenter)
                         .graphicsLayer {
                             val amount=dockProgress.value.coerceIn(0f,1f)
                             alpha=amount
                             translationY=(1f-amount)*size.height
-                        }.then(if(stage.second==1)Modifier else Modifier.clearAndSetSemantics{}))
+                        }.then(if(stage.second==1)Modifier else Modifier.clearAndSetSemantics{})
+                    if(dock.solid)SolidDock(dock.height,position)
+                    else GlassDock(layer,glass,position.navigationBarsPadding())
                 }
                 if(viewer!=null)key(viewer){PhotoViewer(viewer){nav.viewer=null}}
             }

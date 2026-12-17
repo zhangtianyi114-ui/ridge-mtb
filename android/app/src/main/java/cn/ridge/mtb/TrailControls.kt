@@ -27,14 +27,16 @@ internal fun GradePicker(grade:Int,change:(Int)->Unit) {
     LaunchedEffect(grade){motion.sync(grade+1)}
     val colors=LocalRidgeColors.current
     val high=nav.store.flag("contrast")
+    val style=nav.store.dockStyle
+    val glass=style!=DockStyle.SOLID && !high
     val density=LocalDensity.current
-    val optic=remember(density,high){
-        if(android.os.Build.VERSION.SDK_INT>=33 && !high)runCatching{dockLensEffect(density.density)}.getOrNull() else null
+    val optic=remember(density,glass){
+        if(android.os.Build.VERSION.SDK_INT>=33 && glass)runCatching{dockLensEffect(density.density)}.getOrNull() else null
     }
     val lens=rememberGraphicsLayer()
     val ink=rememberGraphicsLayer()
     val selectedInk=rememberGraphicsLayer()
-    val monochrome=nav.store.flag("silver-glass")
+    val monochrome=style==DockStyle.SILVER
     val material=remember(colors.light,high,monochrome){NavigationGlass(colors.light,high,monochrome)}
     val filter=remember(material){ColorFilter.tint(material.active)}
     SideEffect{selectedInk.colorFilter=filter}
@@ -45,9 +47,9 @@ internal fun GradePicker(grade:Int,change:(Int)->Unit) {
         .graphicsLayer{translationX=motion.panel.value*3.dp.toPx()}
         .drawWithContent{
             val g=lensGeometry(size.width,size.height,4.dp.toPx(),4,motion.x.value,
-                motion.width.value*.7f,motion.x.speed/11f,motion.height.value*.82f)
-            val power=motion.lift.value.coerceIn(0f,1f)
-            val cy=center.y+motion.y.value
+                if(glass)motion.width.value*.7f else 0f,motion.x.speed/11f,if(glass)motion.height.value*.82f else 0f)
+            val power=if(glass)motion.lift.value.coerceIn(0f,1f) else 0f
+            val cy=if(glass)center.y+motion.y.value else center.y
             val rect=RoundRect(g.center-g.width/2,cy-g.height/2,g.center+g.width/2,cy+g.height/2,CornerRadius(g.height/2))
             val clip=Path().apply{addRoundRect(rect)}
             val top=Offset(rect.left,rect.top)
@@ -55,7 +57,7 @@ internal fun GradePicker(grade:Int,change:(Int)->Unit) {
             val radius=CornerRadius(g.height/2)
             val angle=-.9f+motion.x.value*.53f
             drawRoundRect(material.track,cornerRadius=CornerRadius(center.y))
-            if(!high)drawGlassRim(RoundRect(0f,0f,size.width,size.height,CornerRadius(center.y)),angle,.55f,false)
+            if(glass)drawGlassRim(RoundRect(0f,0f,size.width,size.height,CornerRadius(center.y)),angle,.55f,false)
             ink.record {this@drawWithContent.drawContent()}
             // A single source for text and symbols. Only what is under the
             // moving lens turns blue, even between two adjacent tabs.
@@ -79,7 +81,7 @@ internal fun GradePicker(grade:Int,change:(Int)->Unit) {
                 }
             }
             if(high)drawRoundRect(material.active,top,extent,radius,style=Stroke(1.6.dp.toPx()))
-            else drawGlassRim(rect,angle+1.57f,.22f+.78f*power,true)
+            else if(glass)drawGlassRim(rect,angle+1.57f,.22f+.78f*power,true)
         }){
         Row(Modifier.fillMaxWidth().padding(4.dp)) {
         labels.forEachIndexed{i,label->

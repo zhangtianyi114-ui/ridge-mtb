@@ -1,10 +1,35 @@
 package cn.ridge.mtb
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.abs
 
 class DockInteractionTest {
+    @Test fun solidIsDefaultAndBothGlassChoicesCanBeRestored() {
+        assertEquals(DockStyle.SOLID,DockStyle.read(""))
+        assertEquals(DockStyle.SOLID,DockStyle.read("unknown"))
+        for(style in DockStyle.entries)assertEquals(style,DockStyle.read(style.name))
+    }
+
+    @Test fun solidBarReservesItsOwnHeightWithoutCountingSystemInsetsTwice() {
+        for(bottom in listOf(0.dp,24.dp,48.dp))for(label in listOf(17.dp,34.dp)){
+            val fixed=DockLayout(DockStyle.SOLID,bottom,label)
+            assertTrue(fixed.height>=64.dp && fixed.height>=44.dp+label)
+            assertEquals(bottom+fixed.height,fixed.reserved)
+            assertEquals(8.dp,fixed.clearance(false))
+            assertTrue(fixed.miniBottom>fixed.height)
+            for(style in listOf(DockStyle.BLUE,DockStyle.SILVER)){
+                val overlay=DockLayout(style,bottom,label)
+                assertEquals(0.dp,overlay.reserved)
+                assertTrue(overlay.clearance(false)>=bottom+90.dp)
+                for(dock in listOf(fixed,overlay)){
+                    assertTrue(dock.reserved+dock.clearance(true)>=bottom+dock.miniBottom+48.dp)
+                }
+            }
+        }
+    }
+
     @Test fun interruptedPushAndCancelledDragRestoreTheCommittedTabs() {
         assertEquals(1f,dockVisibility(1),0f)
         assertEquals(0f,dockVisibility(2),0f)

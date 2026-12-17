@@ -1,6 +1,8 @@
 # RIDGE
 
-RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应用。0.11.1 内测保留了 XC、Trail、Enduro、DH 和 FR 的记录与分趟功能。服务端使用 Go 和 PostgreSQL。
+RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应用。0.11.2 内测支持 XC、Trail、Enduro、DH 和 FR 的记录与分趟。服务端使用 Go 和 PostgreSQL。
+
+0.11.2 默认使用固定在内容下方的「简约蓝」底栏。想用悬浮玻璃底栏，可在「我的 → 设置 → 导航栏样式」选择「通透蓝」或「银灰」。在「记录」页点右上角的「历史」即可回看骑行报告。
 
 ## 在另一台电脑上测试登录和换机恢复
 
@@ -13,13 +15,13 @@ RIDGE 是面向通勤、休闲、公路、长途和山地骑行的 Android 应�
 联网内测仅向新加坡隔离环境上传生成的模拟骑行，真实 GPS 和导入文件保存在本机。此包不需要手机号认证 AAR。在有 Android SDK 36 和 JDK 21 的电脑上可运行以下命令。Windows PowerShell 可先执行 `$env:RIDGE_DEVICE_LAB="true"`，再用 `.\gradlew.bat :app:assemblePreview` 构建。
 
 ```bash
-git clone --branch dev/desktop https://github.com/zhangtianyi114-ui/ridge-mtb.git
+git clone --branch demo/ios-appearance https://github.com/zhangtianyi114-ui/ridge-mtb.git
 cd ridge-mtb/android
 RIDGE_DEVICE_LAB=true ./gradlew :app:assemblePreview
 adb install -r app/build/outputs/apk/preview/app-preview.apk
 ```
 
-已有本地仓库可执行 `git fetch origin`，再切换到 `dev/desktop`。请使用同一签名更新已安装的内测包，不同电脑生成的调试签名通常不同。安装现成 APK 无需复制源码、私有 AAR 或签名密钥。另见[隔离服务说明](server/lab/README.md)。
+已有本地仓库可执行 `git fetch origin`，再切换到 `demo/ios-appearance`。请使用同一签名更新已安装的内测包，不同电脑生成的调试签名通常不同。安装现成 APK 无需复制源码、私有 AAR 或签名密钥。另见[隔离服务说明](server/lab/README.md)。
 
 ## 从哪里开始
 

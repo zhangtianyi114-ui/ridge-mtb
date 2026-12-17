@@ -56,7 +56,14 @@ fun RecordStart() {
         if(appearance)AppearancePicker(n.store){appearance=false}
         Bar("骑行记录"){
             ToolbarButton(Ic.Appearance,"外观"){appearance=true}
-            ToolbarButton(Ic.Clock,"骑行历史"){n.open("history")}
+            Box(Modifier.heightIn(min=48.dp).touch("骑行历史"){n.open("history")}
+                .padding(horizontal=4.dp),contentAlignment=Alignment.Center){
+                Row(Modifier.panel(22).heightIn(min=38.dp).padding(horizontal=12.dp),verticalAlignment=V){
+                    Glyph(Ic.Clock,19,Paper)
+                    Gap(5)
+                    Label("历史",14,Paper,true)
+                }
+            }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
             if(current==null)RideSetupPanel(choice,{choose=true},begin)
@@ -79,7 +86,7 @@ fun RecordStart() {
                     }
                 }
             }
-            SectionHead("最近骑行","全部记录"){n.open("history")}
+            SectionHead("最近骑行")
             if(tracker.history.isEmpty()) TextBlock("保存骑行后，可在这里回看轨迹和数据。",Muted,14,Modifier.padding(20.dp,8.dp))
             else {
                 val links=rememberRideLinks()

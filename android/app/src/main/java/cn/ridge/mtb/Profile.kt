@@ -2,6 +2,8 @@ package cn.ridge.mtb
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -10,6 +12,7 @@ import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
@@ -104,27 +107,43 @@ internal fun RiderSettings(){
     }
     var appearance by rememberSaveable{mutableStateOf(false)}
     val contrast=db.flag("contrast")
-    val monochrome=db.flag("silver-glass")
-    var glass by rememberSaveable{mutableStateOf(false)}
-    if(glass)Sheet("导航栏样式",{glass=false}){
-        listOf("通透蓝","银灰").forEachIndexed{i,title->
-            val gray=i==1
-            val day=Daylight
-            val surface=remember(day,contrast,gray){NavigationGlass(day,contrast,gray)}
-            Row(Modifier.fillMaxWidth().touch{db.set("silver-glass",gray);glass=false}
-                .padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=V){
-                Row(Modifier.panel(28,surface.plain).background(surface.track).padding(4.dp),verticalAlignment=V){
-                    Box(Modifier.size(49.dp,36.dp).panel(20,surface.plain).background(surface.lens),contentAlignment=Alignment.Center){
-                        Glyph(Ic.Comment,20,surface.active,true)
+    val style=db.dockStyle
+    var pickingDock by rememberSaveable{mutableStateOf(false)}
+    if(pickingDock)Sheet("导航栏样式",{pickingDock=false}){
+        Column(Modifier.selectableGroup()){
+            DockStyle.entries.forEach { option ->
+                val day=Daylight
+                val surface=remember(day,contrast,option){NavigationGlass(day,contrast,option==DockStyle.SILVER)}
+                Row(Modifier.fillMaxWidth().selectable(option==style,role=Role.RadioButton){
+                    db.dockStyle=option
+                    pickingDock=false
+                }.padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=V){
+                    if(option==DockStyle.SOLID){
+                        Row(Modifier.size(98.dp,44.dp).panel(10,LocalRidgeColors.current.dockBackground())){
+                            Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){
+                                Box(Modifier.align(Alignment.TopCenter).size(22.dp,3.dp).panel(2,Accent))
+                                Glyph(Ic.Comment,20,Accent)
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){
+                                Glyph(Ic.Map,19,Muted)
+                            }
+                        }
+                    }else Row(Modifier.panel(28,surface.plain).background(surface.track).padding(4.dp),verticalAlignment=V){
+                        Box(Modifier.size(49.dp,36.dp).panel(20,surface.plain).background(surface.lens),contentAlignment=Alignment.Center){
+                            Glyph(Ic.Comment,20,surface.active,true)
+                        }
+                        Gap(9);Glyph(Ic.Map,19,surface.normal);Gap(13)
                     }
-                    Gap(9);Glyph(Ic.Map,19,surface.normal);Gap(13)
+                    Gap(14)
+                    Column(Modifier.weight(1f)){
+                        Label(option.title,16,Paper,true)
+                        Label(if(option==DockStyle.SOLID)"固定在内容下方" else "悬浮玻璃底栏",13,Muted,lines=2)
+                    }
+                    if(option==style)Glyph(Ic.Check,20,Accent)
                 }
-                Gap(14)
-                Label(title,16,Paper,true,Modifier.weight(1f))
-                if(gray==monochrome)Glyph(Ic.Check,20,surface.active)
             }
         }
-        TextBlock("底部标签栏和路线难度筛选会一起切换。",Muted,13,Modifier.padding(horizontal=19.dp,vertical=10.dp))
+        TextBlock("路线难度筛选会随导航栏一起切换。",Muted,13,Modifier.padding(horizontal=19.dp,vertical=10.dp))
     }
     Column(Modifier.fillMaxSize()){
         Bar("设置",n::back)
@@ -145,7 +164,7 @@ internal fun RiderSettings(){
             Column(Modifier.fillMaxWidth().panel(19)){
                 GroupRow(Ic.Appearance,"外观",Appearance.read(db).title){appearance=true}
                 GroupDivider()
-                GroupRow(Ic.Layers,"导航栏样式",if(monochrome)"银灰" else "通透蓝"){glass=true}
+                GroupRow(Ic.Layers,"导航栏样式",style.title){pickingDock=true}
                 GroupDivider()
                 Row(Modifier.fillMaxWidth().toggleable(contrast,role=androidx.compose.ui.semantics.Role.Switch){
                     db.set("contrast",it)
@@ -155,7 +174,7 @@ internal fun RiderSettings(){
                     Column(Modifier.weight(1f)){
                         Label("户外高对比",16)
                         Gap(2)
-                        Label("增强对比度并关闭底栏透明效果",13,Muted,lines=2)
+                        Label(if(style==DockStyle.SOLID)"增强文字与图标对比度" else "增强对比度并关闭底栏透明效果",13,Muted,lines=2)
                     }
                     Gap(7)
                     Switch(checked=contrast,onCheckedChange=null,colors=SwitchDefaults.colors(

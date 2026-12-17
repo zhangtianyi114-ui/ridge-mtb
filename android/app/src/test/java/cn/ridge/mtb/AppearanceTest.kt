@@ -25,6 +25,15 @@ class AppearanceTest {
             assertTrue(ratio(c.buttonFill(),c.base)>=3f)
         }
     }
+    @Test fun solidNavigationIsOpaqueAndLabelsStayReadable(){
+        for(light in listOf(true,false))for(high in listOf(true,false)){
+            val colors=ridgeColors(light,high)
+            val background=colors.dockBackground()
+            assertEquals(1f,background.alpha,0f)
+            assertTrue(ratio(colors.accent,background)>=4.5f)
+            assertTrue(ratio(colors.muted,background)>=4.5f)
+        }
+    }
     @Test fun textAndActionsRemainReadableOnDayAndNightSurfaces(){
         for(light in listOf(true,false))for(high in listOf(true,false)){
             val c=ridgeColors(light,high)
